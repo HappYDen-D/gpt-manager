@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import type {
   AccountProfile,
+  ActivityLogEntry,
   AppSettings,
   AppStateSnapshot,
   LoginSessionEvent,
 } from '../../shared/types';
+import type { HoveredIntent } from '../data/erisDialogues';
+import { sfx } from '../utils/sound';
 
 export interface ToastMessage {
   id: string;
@@ -18,6 +21,7 @@ export interface SwitchCutInPayload {
   label: string;
   email: string;
   remainingPrimary: number | null;
+  overdrive: boolean;
 }
 
 interface ManagerStore {
@@ -26,8 +30,11 @@ interface ManagerStore {
   activeAccountId: string | null;
   codexCliVersion: string | null;
   daemonRunning: boolean;
+  shortcutRegistered: boolean;
+  activityLog: ActivityLogEntry[];
   settings: AppSettings;
 
+  activeTab: 'slots' | 'fleet';
   refreshingIds: Record<string, boolean>;
   isRefreshingAll: boolean;
   switchingId: string | null;
@@ -39,17 +46,22 @@ interface ManagerStore {
   settingsOpen: boolean;
   loginEvent: LoginSessionEvent | null;
 
+  hoveredIntent: HoveredIntent;
   erisClickCount: number;
+  pokeStreak: number;
+  lastPokeAt: number;
   justSwitchedUntil: number;
   cutIn: SwitchCutInPayload | null;
   toasts: ToastMessage[];
 
   init: () => Promise<() => void>;
   applySnapshot: (snap: AppStateSnapshot) => void;
+  setActiveTab: (tab: 'slots' | 'fleet') => void;
   setSearchQuery: (q: string) => void;
   setSortBy: (s: 'smart' | 'primary' | 'secondary' | 'label') => void;
   setAddModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setHoveredIntent: (intent: HoveredIntent) => void;
   pokeEris: () => void;
   pushToast: (kind: ToastMessage['kind'], title: string, detail?: string) => void;
   dismissToast: (id: string) => void;
@@ -60,8 +72,12 @@ interface ManagerStore {
   smartSwitch: () => Promise<void>;
   importCurrentCodex: () => Promise<void>;
   importAuthFile: () => Promise<void>;
-  updateMeta: (id: string, patch: { label?: string; note?: string; accentColor?: string }) => Promise<void>;
+  updateMeta: (
+    id: string,
+    patch: { label?: string; note?: string; accentColor?: string; pinned?: boolean }
+  ) => Promise<void>;
   deleteAccount: (id: string) => Promise<void>;
+  clearActivityLog: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   startLogin: (mode: 'oauth' | 'device') => Promise<void>;
   cancelLogin: () => Promise<void>;
@@ -76,9 +92,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   restartDaemonOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
+  soundEnabled: true,
+  soundVolume: 0.45,
+  globalShortcut: 'CommandOrControl+Alt+S',
+  launchOnStartup: false,
+  notifyOnGlobalSwitch: true,
 };
 
 let cutInSeq = 1;
+let pokeResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useManagerStore = create<ManagerStore>((set, get) => ({
   initialized: false,
@@ -86,8 +108,11 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   activeAccountId: null,
   codexCliVersion: null,
   daemonRunning: false,
+  shortcutRegistered: false,
+  activityLog: [],
   settings: DEFAULT_SETTINGS,
 
+  activeTab: 'slots',
   refreshingIds: {},
   isRefreshingAll: false,
   switchingId: null,
@@ -99,20 +124,27 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   settingsOpen: false,
   loginEvent: null,
 
+  hoveredIntent: null,
   erisClickCount: 0,
+  pokeStreak: 0,
+  lastPokeAt: 0,
   justSwitchedUntil: 0,
   cutIn: null,
   toasts: [],
 
-  applySnapshot: (snap) =>
+  applySnapshot: (snap) => {
+    sfx.configure(snap.settings.soundEnabled ?? true, snap.settings.soundVolume ?? 0.45);
     set({
       initialized: true,
       accounts: snap.accounts,
       activeAccountId: snap.activeAccountId,
       codexCliVersion: snap.codexCliVersion,
       daemonRunning: snap.daemonRunning,
-      settings: snap.settings,
-    }),
+      shortcutRegistered: Boolean(snap.shortcutRegistered),
+      activityLog: Array.isArray(snap.activityLog) ? snap.activityLog : [],
+      settings: { ...DEFAULT_SETTINGS, ...snap.settings },
+    });
+  },
 
   init: async () => {
     const snap = await window.gptManager.getState();
@@ -134,8 +166,10 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
     const offLogin = window.gptManager.onLoginEvent((ev) => {
       set({ loginEvent: ev });
       if (ev.state === 'success' && ev.account) {
+        sfx.playSwitch(true);
         get().pushToast('success', 'Аккаунт добавлен', ev.account.email);
       } else if (ev.state === 'error' && ev.message) {
+        sfx.playWarn();
         get().pushToast('error', 'Ошибка авторизации', ev.message);
       }
     });
@@ -147,11 +181,40 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
     };
   },
 
+  setActiveTab: (activeTab) => {
+    sfx.playClick();
+    set({ activeTab });
+  },
   setSearchQuery: (searchQuery) => set({ searchQuery }),
-  setSortBy: (sortBy) => set({ sortBy }),
-  setAddModalOpen: (addModalOpen) => set({ addModalOpen }),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  pokeEris: () => set((s) => ({ erisClickCount: s.erisClickCount + 1 })),
+  setSortBy: (sortBy) => {
+    sfx.playClick();
+    set({ sortBy });
+  },
+  setAddModalOpen: (addModalOpen) => {
+    if (addModalOpen) sfx.playClick();
+    set({ addModalOpen });
+  },
+  setSettingsOpen: (settingsOpen) => {
+    if (settingsOpen) sfx.playClick();
+    set({ settingsOpen });
+  },
+  setHoveredIntent: (hoveredIntent) => set({ hoveredIntent }),
+
+  pokeEris: () => {
+    sfx.playPoke();
+    const now = Date.now();
+    const prev = get();
+    const nextStreak = now - prev.lastPokeAt < 3500 ? prev.pokeStreak + 1 : 1;
+    set({
+      erisClickCount: prev.erisClickCount + 1,
+      pokeStreak: nextStreak,
+      lastPokeAt: now,
+    });
+    if (pokeResetTimer) clearTimeout(pokeResetTimer);
+    pokeResetTimer = setTimeout(() => {
+      set({ pokeStreak: 0 });
+    }, 5200);
+  },
 
   pushToast: (kind, title, detail) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -164,14 +227,17 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   refreshOne: async (id) => {
+    sfx.playScan();
     const res = await window.gptManager.refreshAccount(id);
     if (!res.ok && res.error) {
+      sfx.playWarn();
       get().pushToast('error', 'Не удалось обновить лимит', res.error);
     }
   },
 
   refreshAll: async () => {
     if (get().isRefreshingAll) return;
+    sfx.playScan();
     set({ isRefreshingAll: true });
     try {
       const res = await window.gptManager.refreshAll();
@@ -190,12 +256,14 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
     try {
       const res = await window.gptManager.switchAccount(id);
       if (res.ok && res.account) {
+        sfx.playSwitch(false);
         const now = Date.now();
         const cid = ++cutInSeq;
         set({
           activeAccountId: res.activeAccountId,
           justSwitchedUntil: now + 5500,
           erisClickCount: get().erisClickCount + 1,
+          hoveredIntent: null,
           cutIn: get().settings.reducedMotion
             ? null
             : {
@@ -203,11 +271,12 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
                 label: res.account.label,
                 email: res.account.email,
                 remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,
+                overdrive: false,
               },
         });
         setTimeout(() => {
           if (get().cutIn?.id === cid) set({ cutIn: null });
-        }, 700);
+        }, 780);
         setTimeout(() => {
           if (Date.now() >= get().justSwitchedUntil) {
             set({ justSwitchedUntil: 0 });
@@ -222,6 +291,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
             : 'auth.json обновлён — новые запуски Codex уже на этом слоте'
         );
       } else {
+        sfx.playWarn();
         get().pushToast('error', 'Ошибка переключения', res.error || 'Неизвестная ошибка');
       }
     } finally {
@@ -234,12 +304,14 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
     try {
       const res = await window.gptManager.smartSwitch();
       if (res.ok && res.account) {
+        sfx.playSwitch(true);
         const now = Date.now();
         const cid = ++cutInSeq;
         set({
           activeAccountId: res.activeAccountId,
           justSwitchedUntil: now + 5500,
           erisClickCount: get().erisClickCount + 1,
+          hoveredIntent: null,
           cutIn: get().settings.reducedMotion
             ? null
             : {
@@ -247,13 +319,15 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
                 label: res.account.label,
                 email: res.account.email,
                 remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,
+                overdrive: true,
               },
         });
         setTimeout(() => {
           if (get().cutIn?.id === cid) set({ cutIn: null });
-        }, 700);
+        }, 820);
         get().pushToast('success', `Авто-свитч → ${res.account.label}`, 'Выбран слот с лучшим запасом');
       } else {
+        sfx.playWarn();
         get().pushToast('error', 'Авто-свитч невозможен', res.error || 'Нет свободных аккаунтов');
       }
     } finally {
@@ -264,8 +338,10 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   importCurrentCodex: async () => {
     const res = await window.gptManager.importCurrentCodex();
     if (res.ok && res.account) {
+      sfx.playSwitch(false);
       get().pushToast('success', 'Импортирован текущий Codex', res.account.email);
     } else {
+      sfx.playWarn();
       get().pushToast('error', 'Не найден auth.json', res.error);
     }
   },
@@ -273,9 +349,11 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   importAuthFile: async () => {
     const res = await window.gptManager.importAuthFile();
     if (res.ok && res.account) {
+      sfx.playSwitch(false);
       get().pushToast('success', 'Импортирован auth.json', res.account.email);
       set({ addModalOpen: false });
     } else if (res.error && res.error !== 'Выбор отменён') {
+      sfx.playWarn();
       get().pushToast('error', 'Ошибка импорта', res.error);
     }
   },
@@ -285,16 +363,25 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   },
 
   deleteAccount: async (id) => {
+    sfx.playWarn();
     await window.gptManager.deleteAccount(id);
+    set({ hoveredIntent: null });
     get().pushToast('info', 'Слот удалён из хранилища');
+  },
+
+  clearActivityLog: async () => {
+    sfx.playClick();
+    await window.gptManager.clearActivityLog();
   },
 
   updateSettings: async (patch) => {
     const next = await window.gptManager.updateSettings(patch);
+    sfx.configure(next.soundEnabled ?? true, next.soundVolume ?? 0.45);
     set({ settings: next });
   },
 
   startLogin: async (mode) => {
+    sfx.playClick();
     set({ loginEvent: null });
     await window.gptManager.startLogin(mode);
   },

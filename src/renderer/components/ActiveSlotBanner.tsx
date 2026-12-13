@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, RefreshCw, Sparkles, Terminal, Zap } from 'lucide-react';
+import { Check, CheckCircle2, Copy, RefreshCw, Sparkles, Terminal, Zap } from 'lucide-react';
 import type { AccountProfile } from '../../shared/types';
 import { useManagerStore } from '../store/useManagerStore';
 import {
@@ -9,6 +9,7 @@ import {
   getQuotaColor,
   maskEmail,
 } from '../utils/format';
+import { sfx } from '../utils/sound';
 import { QuotaBar } from './QuotaBar';
 
 interface ActiveSlotBannerProps {
@@ -25,11 +26,15 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
     refreshOne,
     smartSwitch,
     setAddModalOpen,
+    setHoveredIntent,
+    pushToast,
   } = useManagerStore();
+
+  const [copied, setCopied] = useState(false);
 
   if (!account) {
     return (
-      <div className="clip-chamfer relative overflow-hidden border border-[#2A2A3D] bg-[#12121A]/90 p-5">
+      <div className="clip-chamfer relative shrink-0 overflow-hidden border border-[#2A2A3D] bg-[#12121A]/90 p-5">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="font-mono-tech text-[10px] font-semibold tracking-widest text-[#FF2A5F]">
@@ -44,6 +49,11 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
           </div>
           <button
             onClick={() => setAddModalOpen(true)}
+            onMouseEnter={() => {
+              sfx.playHover();
+              setHoveredIntent({ kind: 'add_btn' });
+            }}
+            onMouseLeave={() => setHoveredIntent(null)}
             className="clip-chamfer-sm flex items-center gap-2 bg-[#FF2A5F] px-4 py-2.5 font-display text-xs font-bold text-white shadow-[0_0_24px_rgba(255,42,95,0.4)] transition hover:bg-[#ff4070] cursor-pointer"
           >
             <Sparkles className="h-4 w-4" />
@@ -64,10 +74,17 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
       : primaryRem ?? secondaryRem ?? null;
   const accent = getQuotaColor(minLeft);
 
+  const handleCopyEmail = async () => {
+    sfx.playClick();
+    await window.gptManager.copyText(account.email);
+    setCopied(true);
+    pushToast('info', 'Email скопирован');
+    setTimeout(() => setCopied(false), 1400);
+  };
+
   return (
-    <motion.section
-      layout
-      className="clip-chamfer relative overflow-hidden border border-[#2D2D42] bg-gradient-to-br from-[#161622] via-[#12121A] to-[#0E0E15] p-5 shadow-[0_14px_40px_rgba(0,0,0,0.45)]"
+    <section
+      className="clip-chamfer relative shrink-0 overflow-hidden border border-[#2D2D42] bg-gradient-to-br from-[#161622] via-[#12121A] to-[#0E0E15] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.45)]"
     >
       {/* Top glowing accent strip */}
       <div
@@ -114,15 +131,32 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
               <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-white">
                 {account.label}
               </h2>
-              <span className="truncate font-mono-tech text-xs text-[#A5A5C2]">
-                {maskEmail(account.email, settings.privacyMode)}
-              </span>
+              <button
+                onClick={() => void handleCopyEmail()}
+                title="Нажми, чтобы скопировать email"
+                className="group inline-flex items-center gap-1.5 truncate font-mono-tech text-xs text-[#A5A5C2] transition hover:text-white cursor-pointer"
+              >
+                <span>{maskEmail(account.email, settings.privacyMode)}</span>
+                {copied ? (
+                  <Check className="h-3 w-3 text-[#C8FF2E]" />
+                ) : (
+                  <Copy className="h-3 w-3 opacity-0 transition group-hover:opacity-70" />
+                )}
+              </button>
             </div>
+            {account.note && (
+              <div className="mt-1 text-xs text-[#8D8DA8]">{account.note}</div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => void refreshOne(account.id)}
+              onMouseEnter={() => {
+                sfx.playHover();
+                setHoveredIntent({ kind: 'refresh_btn' });
+              }}
+              onMouseLeave={() => setHoveredIntent(null)}
               disabled={isRefreshing}
               className="flex h-9 items-center gap-1.5 rounded-xs border border-[#2D2D44] bg-[#181826] px-3 text-xs font-semibold text-[#E5E5F2] transition hover:border-[#00E5FF]/60 hover:text-[#00E5FF] disabled:opacity-50 cursor-pointer"
             >
@@ -133,6 +167,11 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
             {accounts.length > 1 && (
               <button
                 onClick={() => void smartSwitch()}
+                onMouseEnter={() => {
+                  sfx.playHover();
+                  setHoveredIntent({ kind: 'switch_cta' });
+                }}
+                onMouseLeave={() => setHoveredIntent(null)}
                 disabled={switchingId !== null}
                 className="clip-chamfer-sm flex h-9 items-center gap-1.5 bg-[#FF2A5F] px-3.5 font-display text-[11px] font-bold tracking-wide text-white shadow-[0_0_20px_rgba(255,42,95,0.4)] transition hover:bg-[#ff4272] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
@@ -176,6 +215,6 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
           </div>
         )}
       </div>
-    </motion.section>
+    </section>
   );
 };

@@ -2,7 +2,15 @@ export type PlanType = 'free' | 'plus' | 'pro' | 'team' | 'enterprise' | 'unknow
 
 export type AccountStatus = 'ok' | 'limited' | 'relogin' | 'error' | 'unknown';
 
-export type ErisMood = 'idle' | 'hyped' | 'tease' | 'burned' | 'scanning' | 'welcome';
+export type ErisMood =
+  | 'idle'
+  | 'hyped'
+  | 'tease'
+  | 'burned'
+  | 'scanning'
+  | 'welcome'
+  | 'flirt'
+  | 'ready_switch';
 
 export interface QuotaWindow {
   /** 0..100 — сколько процентов ИСПОЛЬЗОВАНО */
@@ -48,6 +56,7 @@ export interface AccountProfile {
   label: string;
   note: string;
   accentColor: string;
+  pinned?: boolean;
   planType: PlanType;
   subscriptionUntil: string | null;
   addedAt: number;
@@ -58,6 +67,14 @@ export interface AccountProfile {
   quota: QuotaSnapshot | null;
 }
 
+export interface ActivityLogEntry {
+  id: string;
+  ts: number;
+  kind: 'switch' | 'smart_switch' | 'added' | 'refresh' | 'error';
+  accountLabel?: string;
+  detail: string;
+}
+
 export interface AppSettings {
   privacyMode: boolean;
   compactMode: boolean;
@@ -66,6 +83,11 @@ export interface AppSettings {
   restartDaemonOnSwitch: boolean;
   reducedMotion: boolean;
   codexHomeOverride: string;
+  soundEnabled: boolean;
+  soundVolume: number; // 0..1
+  globalShortcut: string;
+  launchOnStartup: boolean;
+  notifyOnGlobalSwitch: boolean;
 }
 
 export interface AppStateSnapshot {
@@ -73,6 +95,8 @@ export interface AppStateSnapshot {
   activeAccountId: string | null;
   codexCliVersion: string | null;
   daemonRunning: boolean;
+  shortcutRegistered: boolean;
+  activityLog: ActivityLogEntry[];
   settings: AppSettings;
 }
 
@@ -116,9 +140,10 @@ export interface GptManagerApi {
   smartSwitch: () => Promise<SwitchResult>;
   updateAccountMeta: (
     accountId: string,
-    patch: { label?: string; note?: string; accentColor?: string }
+    patch: { label?: string; note?: string; accentColor?: string; pinned?: boolean }
   ) => Promise<AccountProfile | null>;
   deleteAccount: (accountId: string) => Promise<{ ok: boolean }>;
+  clearActivityLog: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   windowMinimize: () => Promise<void>;
   windowMaximize: () => Promise<void>;

@@ -8,10 +8,13 @@ import {
   Settings,
   Sparkles,
   Square,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
+import { sfx } from '../utils/sound';
 
 export const TitleBar: React.FC = () => {
   const {
@@ -23,6 +26,7 @@ export const TitleBar: React.FC = () => {
     updateSettings,
     refreshAll,
     setSettingsOpen,
+    setHoveredIntent,
   } = useManagerStore();
 
   return (
@@ -63,8 +67,13 @@ export const TitleBar: React.FC = () => {
       <div className="no-drag flex items-center gap-1.5">
         <button
           onClick={() => void refreshAll()}
+          onMouseEnter={() => {
+            sfx.playHover();
+            setHoveredIntent({ kind: 'refresh_btn' });
+          }}
+          onMouseLeave={() => setHoveredIntent(null)}
           disabled={isRefreshingAll || accounts.length === 0}
-          title="Обновить лимиты всех аккаунтов"
+          title="Обновить лимиты всех аккаунтов (Ctrl+R)"
           className="flex h-7 items-center gap-1.5 rounded-xs border border-[#2A2A3D] bg-[#14141F] px-2.5 text-[11px] font-medium text-[#E5E5F2] transition hover:border-[#C8FF2E]/60 hover:text-[#C8FF2E] disabled:opacity-40 cursor-pointer"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingAll ? 'animate-spin text-[#C8FF2E]' : ''}`} />
@@ -72,7 +81,31 @@ export const TitleBar: React.FC = () => {
         </button>
 
         <button
-          onClick={() => void updateSettings({ privacyMode: !settings.privacyMode })}
+          onClick={() => {
+            const next = !settings.soundEnabled;
+            void updateSettings({ soundEnabled: next });
+            if (next) setTimeout(() => sfx.playClick(), 30);
+          }}
+          title={settings.soundEnabled ? 'Выключить звуки пульта' : 'Включить звуки пульта'}
+          className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
+            settings.soundEnabled
+              ? 'border-[#252536] bg-[#14141F] text-[#C8FF2E] hover:border-[#C8FF2E]/50'
+              : 'border-[#252536] bg-[#14141F] text-[#6E6E88] hover:text-white'
+          }`}
+        >
+          {settings.soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+        </button>
+
+        <button
+          onClick={() => {
+            sfx.playClick();
+            void updateSettings({ privacyMode: !settings.privacyMode });
+          }}
+          onMouseEnter={() => {
+            sfx.playHover();
+            setHoveredIntent({ kind: 'privacy_toggle' });
+          }}
+          onMouseLeave={() => setHoveredIntent(null)}
           title={settings.privacyMode ? 'Показать почты' : 'Скрыть почты (Privacy Mode)'}
           className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
             settings.privacyMode
@@ -84,7 +117,10 @@ export const TitleBar: React.FC = () => {
         </button>
 
         <button
-          onClick={() => void updateSettings({ compactMode: !settings.compactMode })}
+          onClick={() => {
+            sfx.playClick();
+            void updateSettings({ compactMode: !settings.compactMode });
+          }}
           title={settings.compactMode ? 'Показать сцену Эрис' : 'Компактный режим (скрыть сцену Эрис)'}
           className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
             !settings.compactMode

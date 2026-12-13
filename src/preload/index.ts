@@ -23,6 +23,7 @@ const api: GptManagerApi = {
   updateAccountMeta: (accountId, patch) =>
     ipcRenderer.invoke('accounts:updateMeta', accountId, patch),
   deleteAccount: (accountId) => ipcRenderer.invoke('accounts:delete', accountId),
+  clearActivityLog: () => ipcRenderer.invoke('activity:clear'),
   updateSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:update', patch),
   windowMinimize: () => ipcRenderer.invoke('window:minimize'),
   windowMaximize: () => ipcRenderer.invoke('window:maximize'),

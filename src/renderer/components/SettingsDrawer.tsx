@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ShieldCheck, X } from 'lucide-react';
+import { Keyboard, ShieldCheck, Volume2, X } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
+import { sfx } from '../utils/sound';
+import portraitAllure from '../assets/eris/portrait_allure.png';
+
+const SHORTCUT_PRESETS = [
+  { label: 'Ctrl+Alt+S', value: 'CommandOrControl+Alt+S' },
+  { label: 'Ctrl+Shift+S', value: 'CommandOrControl+Shift+S' },
+  { label: 'Alt+Shift+Q', value: 'Alt+Shift+Q' },
+  { label: 'Выкл', value: '' },
+];
 
 export const SettingsDrawer: React.FC = () => {
-  const { settingsOpen, settings, setSettingsOpen, updateSettings, pushToast } = useManagerStore();
+  const { settingsOpen, settings, shortcutRegistered, setSettingsOpen, updateSettings, pushToast } =
+    useManagerStore();
   const [codexPathDraft, setCodexPathDraft] = useState(settings.codexHomeOverride);
 
   const saveCodexPath = async () => {
+    sfx.playClick();
     await updateSettings({ codexHomeOverride: codexPathDraft.trim() });
     pushToast('success', 'Путь CODEX_HOME обновлён');
   };
@@ -30,11 +41,11 @@ export const SettingsDrawer: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
             className="flex h-full w-full max-w-md flex-col justify-between border-l border-[#2B2B40] bg-[#0F0F17] p-6 shadow-2xl"
           >
-            <div className="flex flex-col gap-5 overflow-y-auto pr-1">
-              <div className="flex items-center justify-between border-b border-[#222234] pb-4">
+            <div className="flex flex-col gap-4 overflow-y-auto pr-1">
+              <div className="flex items-center justify-between border-b border-[#222234] pb-3.5">
                 <div>
                   <div className="font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#FF2A5F]">
-                    SYSTEM CONFIG
+                    SYSTEM CONFIG // v1.1
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>
@@ -46,13 +57,117 @@ export const SettingsDrawer: React.FC = () => {
                 </button>
               </div>
 
-              {/* Toggles */}
-              <div className="flex flex-col gap-3">
+              {/* Sound & Immersion */}
+              <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Volume2 className="h-4 w-4 text-[#C8FF2E]" />
+                    <span className="text-xs font-semibold text-white">Тактические звуки пульта</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      const next = !settings.soundEnabled;
+                      void updateSettings({ soundEnabled: next });
+                      if (next) setTimeout(() => sfx.playSwitch(false), 30);
+                    }}
+                    className={`relative h-5 w-9 rounded-full transition-colors cursor-pointer ${
+                      settings.soundEnabled ? 'bg-[#FF2A5F]' : 'bg-[#2A2A3F]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                        settings.soundEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settings.soundEnabled && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={1}
+                      step={0.05}
+                      value={settings.soundVolume}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        sfx.configure(true, v);
+                        void updateSettings({ soundVolume: v });
+                      }}
+                      className="h-1.5 flex-1 accent-[#FF2A5F] cursor-pointer"
+                    />
+                    <button
+                      onClick={() => sfx.playSwitch(true)}
+                      className="rounded-xs border border-[#2F2F48] bg-[#1A1A28] px-2.5 py-1 font-mono-tech text-[10px] text-[#C8FF2E] hover:border-[#C8FF2E]/60 cursor-pointer"
+                    >
+                      Тест
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Global Smart Switch Shortcut */}
+              <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Keyboard className="h-4 w-4 text-[#FF2A5F]" />
+                    <span className="text-xs font-semibold text-white">Глобальный хоткей авто-свитча</span>
+                  </div>
+                  {settings.globalShortcut && (
+                    <span
+                      className={`rounded-xs px-1.5 py-0.5 font-mono-tech text-[9px] font-bold ${
+                        shortcutRegistered
+                          ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                          : 'bg-[#FF2A5F]/20 text-[#FF5C85]'
+                      }`}
+                    >
+                      {shortcutRegistered ? 'ACTIVE' : 'BUSY'}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[11px] text-[#8E8EAA]">
+                  Переключает Codex на лучший свободный слот прямо из терминала или IDE
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                  {SHORTCUT_PRESETS.map((opt) => (
+                    <button
+                      key={opt.label}
+                      onClick={() => {
+                        sfx.playClick();
+                        void updateSettings({ globalShortcut: opt.value });
+                      }}
+                      className={`rounded-xs border py-1.5 font-mono-tech text-[11px] font-semibold transition cursor-pointer ${
+                        settings.globalShortcut === opt.value
+                          ? 'border-[#C8FF2E] bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                          : 'border-[#2A2A3F] bg-[#0E0E16] text-[#9A9AB5] hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Behavior Toggles */}
+              <div className="flex flex-col gap-2.5">
+                <ToggleRow
+                  title="Запускать вместе с Windows"
+                  desc="Автостарт приложения при входе в систему"
+                  checked={settings.launchOnStartup}
+                  onChange={(v) => void updateSettings({ launchOnStartup: v })}
+                />
                 <ToggleRow
                   title="Сворачивать в трей при закрытии"
                   desc="Быстрый свитч аккаунтов прямо из трея Windows"
                   checked={settings.minimizeToTray}
                   onChange={(v) => void updateSettings({ minimizeToTray: v })}
+                />
+                <ToggleRow
+                  title="Уведомления при свитче хоткеем"
+                  desc="Системное уведомление от Эрис с именем нового слота"
+                  checked={settings.notifyOnGlobalSwitch}
+                  onChange={(v) => void updateSettings({ notifyOnGlobalSwitch: v })}
                 />
                 <ToggleRow
                   title="Перезапускать codex daemon при свитче"
@@ -61,14 +176,8 @@ export const SettingsDrawer: React.FC = () => {
                   onChange={(v) => void updateSettings({ restartDaemonOnSwitch: v })}
                 />
                 <ToggleRow
-                  title="Режим приватности (Privacy Mode)"
-                  desc="Маскирует email-адреса для скринов и демонстрации экрана"
-                  checked={settings.privacyMode}
-                  onChange={(v) => void updateSettings({ privacyMode: v })}
-                />
-                <ToggleRow
                   title="Уменьшить анимации"
-                  desc="Отключает параллакс Эрис и вспышку Switch Cut-In"
+                  desc="Отключает параллакс, дыхание Эрис и Switch Cut-In"
                   checked={settings.reducedMotion}
                   onChange={(v) => void updateSettings({ reducedMotion: v })}
                 />
@@ -77,10 +186,7 @@ export const SettingsDrawer: React.FC = () => {
               {/* Auto-refresh selector */}
               <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
                 <div className="text-xs font-semibold text-white">Фоновое авто-обновление лимитов</div>
-                <div className="mt-0.5 text-[11px] text-[#8E8EAA]">
-                  Как часто перепроверять 5ч/7д остатки всех слотов в фоне
-                </div>
-                <div className="mt-3 grid grid-cols-4 gap-1.5">
+                <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                   {[
                     { label: 'Выкл', val: 0 },
                     { label: '10 мин', val: 10 },
@@ -89,7 +195,10 @@ export const SettingsDrawer: React.FC = () => {
                   ].map((opt) => (
                     <button
                       key={opt.val}
-                      onClick={() => void updateSettings({ autoRefreshMinutes: opt.val })}
+                      onClick={() => {
+                        sfx.playClick();
+                        void updateSettings({ autoRefreshMinutes: opt.val });
+                      }}
                       className={`rounded-xs border py-1.5 font-mono-tech text-[11px] font-semibold transition cursor-pointer ${
                         settings.autoRefreshMinutes === opt.val
                           ? 'border-[#C8FF2E] bg-[#C8FF2E]/15 text-[#C8FF2E]'
@@ -105,10 +214,7 @@ export const SettingsDrawer: React.FC = () => {
               {/* Custom CODEX_HOME */}
               <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
                 <div className="text-xs font-semibold text-white">Папка CODEX_HOME (опционально)</div>
-                <div className="mt-0.5 text-[11px] text-[#8E8EAA]">
-                  По умолчанию используется <code className="font-mono-tech text-[#C8FF2E]">~/.codex</code>
-                </div>
-                <div className="mt-2.5 flex gap-2">
+                <div className="mt-2 flex gap-2">
                   <input
                     value={codexPathDraft}
                     onChange={(e) => setCodexPathDraft(e.target.value)}
@@ -119,19 +225,28 @@ export const SettingsDrawer: React.FC = () => {
                     onClick={() => void saveCodexPath()}
                     className="rounded-xs bg-[#26263A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#FF2A5F] cursor-pointer"
                   >
-                    Сохранить
+                    ОК
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Security footer */}
-            <div className="mt-4 flex items-center gap-2.5 rounded-xs border border-[#C8FF2E]/25 bg-[#C8FF2E]/5 p-3 text-[11px] text-[#B8C49A]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#C8FF2E]" />
-              <span>
-                Все токены хранятся локально в <code className="font-mono-tech">%APPDATA%\GPT-Manager</code> и
-                шифруются нативным Windows DPAPI. Никакой сторонней телеметрии.
-              </span>
+            {/* Security footer with adult Eris portrait */}
+            <div className="mt-4 flex items-center gap-3 rounded-xs border border-[#C8FF2E]/25 bg-[#C8FF2E]/5 p-2.5 text-[11px] text-[#B8C49A]">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xs border border-[#C8FF2E]/40 bg-[#0D0D15]">
+                <img
+                  src={portraitAllure}
+                  alt="DPAPI Vault"
+                  className="h-full w-full object-cover object-top"
+                />
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-1 font-mono-tech text-[10px] font-bold text-[#C8FF2E]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  WINDOWS DPAPI ENCRYPTED VAULT
+                </div>
+                <span>Токены хранятся только локально. Никакой сторонней телеметрии.</span>
+              </div>
             </div>
           </motion.aside>
         </motion.div>
@@ -147,8 +262,11 @@ const ToggleRow: React.FC<{
   onChange: (val: boolean) => void;
 }> = ({ title, desc, checked, onChange }) => (
   <button
-    onClick={() => onChange(!checked)}
-    className="flex items-center justify-between gap-3 rounded-xs border border-[#242438] bg-[#14141F] p-3.5 text-left transition hover:border-[#343450] cursor-pointer"
+    onClick={() => {
+      sfx.playClick();
+      onChange(!checked);
+    }}
+    className="flex items-center justify-between gap-3 rounded-xs border border-[#242438] bg-[#14141F] p-3 text-left transition hover:border-[#343450] cursor-pointer"
   >
     <div>
       <div className="text-xs font-semibold text-white">{title}</div>

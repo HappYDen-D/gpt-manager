@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { safeStorage } from 'electron';
-import type { AccountProfile, AppSettings } from '../shared/types';
+import type { AccountProfile, ActivityLogEntry, AppSettings } from '../shared/types';
 import { extractIdentityFromAuth, type RawCodexAuthFile } from './jwt';
 
 const ACCENT_PALETTE = [
@@ -11,7 +12,7 @@ const ACCENT_PALETTE = [
   '#00E5FF',
   '#FFB800',
   '#FF5E3A',
-  '#A3FF00',
+  '#A855F7',
   '#FF4D94',
   '#38BDF8',
 ];
@@ -24,11 +25,17 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restartDaemonOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
+  soundEnabled: true,
+  soundVolume: 0.45,
+  globalShortcut: 'CommandOrControl+Alt+S',
+  launchOnStartup: false,
+  notifyOnGlobalSwitch: true,
 };
 
 interface MetaStoreFile {
   version: number;
   accounts: AccountProfile[];
+  activityLog?: ActivityLogEntry[];
   settings: AppSettings;
 }
 
@@ -43,6 +50,7 @@ export class AccountVault {
   private readonly metaPath: string;
   private readonly vaultPath: string;
   private accounts: AccountProfile[] = [];
+  private activityLog: ActivityLogEntry[] = [];
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private vaultEntries: Record<string, string> = {};
 
@@ -61,11 +69,15 @@ export class AccountVault {
         if (Array.isArray(parsed.accounts)) {
           this.accounts = parsed.accounts;
         }
+        if (Array.isArray(parsed.activityLog)) {
+          this.activityLog = parsed.activityLog.slice(0, 50);
+        }
         if (parsed.settings && typeof parsed.settings === 'object') {
           this.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
         }
       } catch {
         this.accounts = [];
+        this.activityLog = [];
         this.settings = { ...DEFAULT_SETTINGS };
       }
     }
@@ -84,8 +96,9 @@ export class AccountVault {
 
   private saveMeta(): void {
     const payload: MetaStoreFile = {
-      version: 1,
+      version: 2,
       accounts: this.accounts,
+      activityLog: this.activityLog,
       settings: this.settings,
     };
     const tmp = `${this.metaPath}.tmp`;
@@ -121,7 +134,6 @@ export class AccountVault {
       if (encoded.startsWith('plain:')) {
         return Buffer.from(encoded.slice(6), 'base64').toString('utf8');
       }
-      // Fallback for legacy raw base64
       return Buffer.from(encoded, 'base64').toString('utf8');
     } catch {
       return null;
@@ -146,6 +158,27 @@ export class AccountVault {
     this.settings = { ...this.settings, ...patch };
     this.saveMeta();
     return this.getSettings();
+  }
+
+  listActivityLog(): ActivityLogEntry[] {
+    return this.activityLog.map((e) => ({ ...e }));
+  }
+
+  appendLog(kind: ActivityLogEntry['kind'], detail: string, accountLabel?: string): void {
+    const entry: ActivityLogEntry = {
+      id: crypto.randomUUID().slice(0, 8),
+      ts: Date.now(),
+      kind,
+      accountLabel,
+      detail,
+    };
+    this.activityLog = [entry, ...this.activityLog].slice(0, 50);
+    this.saveMeta();
+  }
+
+  clearActivityLog(): void {
+    this.activityLog = [];
+    this.saveMeta();
   }
 
   listAccounts(): AccountProfile[] {
@@ -201,6 +234,7 @@ export class AccountVault {
       label: customLabel || `Слот #${slotNum}`,
       note: '',
       accentColor: color,
+      pinned: false,
       planType: identity.planType,
       subscriptionUntil: identity.subscriptionUntil,
       addedAt: Date.now(),

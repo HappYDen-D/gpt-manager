@@ -1,6 +1,6 @@
 {
   "name": "gpt-manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "GPT Manager — Stylish multi-account ChatGPT & Codex CLI quota tracker and 1-click switcher with Eris",
   "main": "dist-electron/main/index.js",
   "author": "HappyDen",
@@ -17,6 +17,9 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/onest": "^5.3.2",
+    "@fontsource/unbounded": "^5.3.1",
     "framer-motion": "^12.6.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

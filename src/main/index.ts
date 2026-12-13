@@ -1,4 +1,13 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Notification,
+  shell,
+} from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -31,9 +40,18 @@ let tray: TrayController;
 let isQuitting = false;
 let codexVersionCache: string | null = null;
 let daemonRunningCache = false;
+let shortcutRegisteredCache = false;
 let autoRefreshTimer: NodeJS.Timeout | null = null;
 
 const isDev = !app.isPackaged;
+
+function resolveIconPath(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '../../build/icon.png'),
+    path.join(process.resourcesPath || '', 'icon.png'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p));
+}
 
 function buildStateSnapshot(): AppStateSnapshot {
   const accounts = vault.listAccounts();
@@ -45,6 +63,8 @@ function buildStateSnapshot(): AppStateSnapshot {
     activeAccountId,
     codexCliVersion: codexVersionCache,
     daemonRunning: daemonRunningCache,
+    shortcutRegistered: shortcutRegisteredCache,
+    activityLog: vault.listActivityLog(),
     settings,
   };
 }
@@ -65,6 +85,35 @@ function sendLoginEvent(ev: LoginSessionEvent): void {
 function sendRefreshProgress(ev: RefreshProgressEvent): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('refresh:progress', ev);
+  }
+}
+
+function applySystemSettings(): void {
+  const settings = vault.getSettings();
+
+  // Global shortcut for instant Smart Switch
+  globalShortcut.unregisterAll();
+  shortcutRegisteredCache = false;
+  const accel = settings.globalShortcut?.trim();
+  if (accel) {
+    try {
+      shortcutRegisteredCache = globalShortcut.register(accel, () => {
+        void performSmartSwitch(true);
+      });
+    } catch {
+      shortcutRegisteredCache = false;
+    }
+  }
+
+  // Launch on Windows startup (only when packaged to avoid registering dev electron.exe)
+  if (app.isPackaged) {
+    try {
+      app.setLoginItemSettings({
+        openAtLogin: settings.launchOnStartup,
+      });
+    } catch {
+      // ignore OS policy errors
+    }
   }
 }
 
@@ -90,7 +139,6 @@ async function refreshSingleAccount(
     const { quota, updatedAuthJson } = await probeAccountQuota(rawAuth);
     if (updatedAuthJson) {
       vault.updateRawAuthJsonIfValid(accountId, updatedAuthJson);
-      // If this account is currently active in live ~/.codex, keep live auth fresh too
       if (vault.detectLiveActiveAccountId() === accountId) {
         try {
           atomicWriteAuthFile(vault.getLiveAuthPath(), updatedAuthJson);
@@ -154,10 +202,16 @@ async function refreshAllAccounts(): Promise<{ ok: boolean; updated: number; fai
   };
 
   await Promise.all(Array.from({ length: Math.min(concurrency, accounts.length) }, () => worker()));
+  vault.appendLog('refresh', `Обновлено слотов: ${updated}${failed > 0 ? `, ошибок: ${failed}` : ''}`);
+  broadcastState();
   return { ok: true, updated, failed };
 }
 
-async function performSwitchAccount(targetId: string): Promise<SwitchResult> {
+async function performSwitchAccount(
+  targetId: string,
+  viaSmart = false,
+  fromGlobalHotkey = false
+): Promise<SwitchResult> {
   const account = vault.getAccount(targetId);
   if (!account) {
     return { ok: false, activeAccountId: vault.detectLiveActiveAccountId(), error: 'Аккаунт не найден' };
@@ -172,19 +226,34 @@ async function performSwitchAccount(targetId: string): Promise<SwitchResult> {
   }
 
   try {
-    // 1. Перед заменой подхватываем свежие токены текущего активного аккаунта обратно в vault
     vault.syncLiveCodexAccount(true);
-
-    // 2. Атомарно записываем целевой auth.json
     atomicWriteAuthFile(vault.getLiveAuthPath(), rawAuth);
 
     const updated = vault.updateAccount(targetId, { lastSwitchedAt: Date.now() });
 
-    // 3. Проверяем/перезапускаем daemon если включено и он запущен
     let daemonRestarted = false;
     daemonRunningCache = await isCodexDaemonRunning();
     if (daemonRunningCache && vault.getSettings().restartDaemonOnSwitch) {
       daemonRestarted = await restartCodexDaemon();
+    }
+
+    const pRem = updated?.quota?.primary?.remainingPercent;
+    const sRem = updated?.quota?.secondary?.remainingPercent;
+    const quotaText =
+      pRem != null ? `5ч: ${pRem}%${sRem != null ? ` · 7д: ${sRem}%` : ''}` : 'квота не проверена';
+
+    vault.appendLog(
+      viaSmart ? 'smart_switch' : 'switch',
+      `${fromGlobalHotkey ? '[Хоткей] ' : ''}Codex переключён (${quotaText})`,
+      updated?.label ?? account.label
+    );
+
+    if (fromGlobalHotkey && vault.getSettings().notifyOnGlobalSwitch && Notification.isSupported()) {
+      new Notification({
+        title: `Эрис переключила Codex → ${updated?.label ?? account.label}`,
+        body: `Свежий слот готов (${quotaText})`,
+        icon: resolveIconPath(),
+      }).show();
     }
 
     broadcastState();
@@ -195,26 +264,36 @@ async function performSwitchAccount(targetId: string): Promise<SwitchResult> {
       daemonRestarted,
     };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    vault.appendLog('error', `Ошибка свитча: ${msg}`, account.label);
+    broadcastState();
     return {
       ok: false,
       activeAccountId: vault.detectLiveActiveAccountId(),
-      error: err instanceof Error ? err.message : String(err),
+      error: msg,
     };
   }
 }
 
-async function performSmartSwitch(): Promise<SwitchResult> {
+async function performSmartSwitch(fromGlobalHotkey = false): Promise<SwitchResult> {
   const accounts = vault.listAccounts();
   const activeId = vault.detectLiveActiveAccountId();
   const best = pickBestAccount(accounts, activeId);
   if (!best) {
+    if (fromGlobalHotkey && vault.getSettings().notifyOnGlobalSwitch && Notification.isSupported()) {
+      new Notification({
+        title: 'Эрис: свободных слотов нет!',
+        body: 'Все аккаунты либо выжжены, либо требуют перелогина.',
+        icon: resolveIconPath(),
+      }).show();
+    }
     return {
       ok: false,
       activeAccountId: activeId,
       error: 'Нет свободных аккаунтов с доступным лимитом',
     };
   }
-  return performSwitchAccount(best.id);
+  return performSwitchAccount(best.id, true, fromGlobalHotkey);
 }
 
 function scheduleAutoRefresh(): void {
@@ -233,15 +312,14 @@ function scheduleAutoRefresh(): void {
 }
 
 function createWindow(): void {
-  const iconCandidate = path.join(__dirname, '../../build/icon.png');
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 840,
-    minWidth: 1020,
-    minHeight: 680,
+    width: 1340,
+    height: 850,
+    minWidth: 1040,
+    minHeight: 690,
     frame: false,
     backgroundColor: '#09090D',
-    icon: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
+    icon: resolveIconPath(),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -276,6 +354,7 @@ function registerIpc(): void {
     if (!imported) {
       return { ok: false, error: 'В текущей папке .codex не найден авторизованный auth.json' };
     }
+    vault.appendLog('added', 'Импортирован из текущего ~/.codex', imported.label);
     broadcastState();
     void refreshSingleAccount(imported.id);
     return { ok: true, account: imported };
@@ -293,6 +372,7 @@ function registerIpc(): void {
     try {
       const raw = fs.readFileSync(picked.filePaths[0], 'utf8');
       const account = vault.upsertFromAuthJson(raw);
+      vault.appendLog('added', 'Импортирован из файла auth.json', account.label);
       broadcastState();
       void refreshSingleAccount(account.id);
       return { ok: true, account };
@@ -303,6 +383,10 @@ function registerIpc(): void {
 
   ipcMain.handle('accounts:startLogin', (_e, mode: 'oauth' | 'device') => {
     const sessionId = startIsolatedCodexLogin(mode, vault, sendLoginEvent, (accountId) => {
+      const acc = vault.getAccount(accountId);
+      if (acc) {
+        vault.appendLog('added', `Авторизован через ${mode === 'device' ? 'Device Code' : 'OAuth'}`, acc.label);
+      }
       broadcastState();
       void refreshSingleAccount(accountId);
     });
@@ -327,12 +411,16 @@ function registerIpc(): void {
 
   ipcMain.handle('accounts:refreshOne', (_e, accountId: string) => refreshSingleAccount(accountId));
   ipcMain.handle('accounts:refreshAll', () => refreshAllAccounts());
-  ipcMain.handle('accounts:switch', (_e, accountId: string) => performSwitchAccount(accountId));
-  ipcMain.handle('accounts:smartSwitch', () => performSmartSwitch());
+  ipcMain.handle('accounts:switch', (_e, accountId: string) => performSwitchAccount(accountId, false, false));
+  ipcMain.handle('accounts:smartSwitch', () => performSmartSwitch(false));
 
   ipcMain.handle(
     'accounts:updateMeta',
-    (_e, accountId: string, patch: { label?: string; note?: string; accentColor?: string }) => {
+    (
+      _e,
+      accountId: string,
+      patch: { label?: string; note?: string; accentColor?: string; pinned?: boolean }
+    ) => {
       const updated = vault.updateAccount(accountId, patch);
       broadcastState();
       return updated;
@@ -345,9 +433,15 @@ function registerIpc(): void {
     return { ok };
   });
 
+  ipcMain.handle('activity:clear', () => {
+    vault.clearActivityLog();
+    broadcastState();
+  });
+
   ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => {
     const updated = vault.updateSettings(patch);
     scheduleAutoRefresh();
+    applySystemSettings();
     broadcastState();
     return updated;
   });
@@ -373,7 +467,6 @@ if (!gotLock) {
     const dataDir = path.join(app.getPath('appData'), 'GPT-Manager');
     vault = new AccountVault(dataDir);
 
-    // Авто-импорт текущего залогиненного Codex аккаунта при старте (если есть)
     const synced = vault.syncLiveCodexAccount(true);
 
     codexVersionCache = await getCodexVersion();
@@ -382,10 +475,10 @@ if (!gotLock) {
     tray = new TrayController({
       onShowWindow: () => revealWindow(mainWindow),
       onSwitchAccount: (id) => {
-        void performSwitchAccount(id);
+        void performSwitchAccount(id, false, false);
       },
       onSmartSwitch: () => {
-        void performSmartSwitch();
+        void performSmartSwitch(false);
       },
       onRefreshAll: () => {
         void refreshAllAccounts();
@@ -398,10 +491,10 @@ if (!gotLock) {
     tray.init();
 
     registerIpc();
+    applySystemSettings();
     createWindow();
     scheduleAutoRefresh();
 
-    // Если при первом запуске подхватился аккаунт без свежих лимитов — мягко обновим его
     if (synced && !synced.quota) {
       setTimeout(() => {
         void refreshSingleAccount(synced.id);
@@ -411,6 +504,7 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    globalShortcut.unregisterAll();
     tray?.destroy();
   });
 

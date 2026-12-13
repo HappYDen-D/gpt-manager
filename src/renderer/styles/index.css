@@ -69,15 +69,11 @@ body,
   );
 }
 
-.clip-slash {
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-}
-
 /* Subtle tactical grid backdrop */
 .bg-tactical-grid {
   background-image:
-    radial-gradient(circle at 82% 24%, rgba(255, 42, 95, 0.16), transparent 42%),
-    radial-gradient(circle at 18% 85%, rgba(200, 255, 46, 0.08), transparent 40%),
+    radial-gradient(circle at 84% 20%, rgba(255, 42, 95, 0.16), transparent 44%),
+    radial-gradient(circle at 14% 88%, rgba(200, 255, 46, 0.08), transparent 42%),
     linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
@@ -87,10 +83,21 @@ body,
 .bg-hazard-stripes {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(255, 42, 95, 0.12),
-    rgba(255, 42, 95, 0.12) 8px,
+    rgba(255, 42, 95, 0.13),
+    rgba(255, 42, 95, 0.13) 8px,
     transparent 8px,
     transparent 16px
+  );
+}
+
+/* Subtle film scanlines over atmospheric backdrops */
+.bg-hud-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 4px
   );
 }
 
@@ -108,20 +115,50 @@ body,
   animation: scanSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Subtle living breathing animation for Eris */
+@keyframes erisBreath {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.008);
+  }
+}
+
+.animate-eris-breath {
+  animation: erisBreath 4.2s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
 /* Soft floating aura behind Eris */
 @keyframes pulseAura {
   0%, 100% {
-    opacity: 0.45;
+    opacity: 0.42;
     transform: scale(1);
   }
   50% {
     opacity: 0.78;
-    transform: scale(1.06);
+    transform: scale(1.07);
   }
 }
 
 .animate-aura {
   animation: pulseAura 4.5s ease-in-out infinite;
+}
+
+/* Reactive equalizer bars */
+@keyframes eqBounce {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-eq-bar {
+  animation: eqBounce var(--eq-dur, 1.2s) ease-in-out infinite;
+  transform-origin: bottom;
 }
 
 /* Thin tactical scrollbar */
