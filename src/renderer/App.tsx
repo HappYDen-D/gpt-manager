@@ -1,0 +1,204 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { useManagerStore } from './store/useManagerStore';
+import { TitleBar } from './components/TitleBar';
+import { ActiveSlotBanner } from './components/ActiveSlotBanner';
+import { AccountCard } from './components/AccountCard';
+import { ErisStage } from './components/ErisStage';
+import { AddAccountModal } from './components/AddAccountModal';
+import { SettingsDrawer } from './components/SettingsDrawer';
+import { SwitchCutIn } from './components/SwitchCutIn';
+import { ToastStack } from './components/ToastStack';
+
+export const App: React.FC = () => {
+  const {
+    initialized,
+    accounts,
+    activeAccountId,
+    settings,
+    searchQuery,
+    sortBy,
+    init,
+    setSearchQuery,
+    setSortBy,
+    setAddModalOpen,
+  } = useManagerStore();
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    void init().then((fn) => {
+      cleanup = fn;
+    });
+    const tick = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => {
+      clearInterval(tick);
+      cleanup?.();
+    };
+  }, [init]);
+
+  const activeAccount = useMemo(
+    () => accounts.find((a) => a.id === activeAccountId) ?? null,
+    [accounts, activeAccountId]
+  );
+
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = q
+      ? accounts.filter(
+          (a) =>
+            a.label.toLowerCase().includes(q) ||
+            a.email.toLowerCase().includes(q) ||
+            a.planType.toLowerCase().includes(q)
+        )
+      : [...accounts];
+
+    list.sort((a, b) => {
+      if (a.id === activeAccountId) return -1;
+      if (b.id === activeAccountId) return 1;
+
+      if (sortBy === 'label') return a.label.localeCompare(b.label, 'ru');
+
+      const ap = a.quota?.primary?.remainingPercent ?? -1;
+      const bp = b.quota?.primary?.remainingPercent ?? -1;
+      const as = a.quota?.secondary?.remainingPercent ?? -1;
+      const bs = b.quota?.secondary?.remainingPercent ?? -1;
+
+      if (sortBy === 'primary') return bp - ap;
+      if (sortBy === 'secondary') return bs - as;
+
+      // smart: highest min(primary, secondary), then primary
+      const aMin = ap >= 0 && as >= 0 ? Math.min(ap, as) : Math.max(ap, as);
+      const bMin = bp >= 0 && bs >= 0 ? Math.min(bp, bs) : Math.max(bp, bs);
+      if (bMin !== aMin) return bMin - aMin;
+      return bp - ap;
+    });
+
+    return list;
+  }, [accounts, activeAccountId, searchQuery, sortBy]);
+
+  return (
+    <div className="bg-tactical-grid flex h-screen w-screen flex-col overflow-hidden bg-[#09090D] text-[#F5F5FA]">
+      <TitleBar />
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Main Left/Center Workspace */}
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-5">
+          {/* Active Slot Banner */}
+          <ActiveSlotBanner account={activeAccount} nowMs={nowMs} />
+
+          {/* Toolbar: Section Title + Search + Sort + Add Button */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="font-display text-sm font-extrabold tracking-wider text-white">
+                ПУЛ АККАУНТОВ
+              </h1>
+              <span className="font-mono-tech text-xs text-[#FF2A5F]">[{accounts.length}]</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Search */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E8A]" />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Поиск слота..."
+                  className="h-8 w-44 rounded-xs border border-[#252538] bg-[#12121B] pl-8 pr-2.5 text-xs text-white placeholder-[#666680] outline-none transition focus:w-52 focus:border-[#FF2A5F]"
+                />
+              </div>
+
+              {/* Sort */}
+              <div className="flex h-8 items-center gap-1 rounded-xs border border-[#252538] bg-[#12121B] px-2">
+                <SlidersHorizontal className="h-3 w-3 text-[#7A7A96]" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  className="bg-transparent font-mono-tech text-[11px] text-[#D0D0E4] outline-none cursor-pointer"
+                >
+                  <option value="smart" className="bg-[#12121B]">Лучший запас</option>
+                  <option value="primary" className="bg-[#12121B]">По 5ч окну</option>
+                  <option value="secondary" className="bg-[#12121B]">По 7д лимиту</option>
+                  <option value="label" className="bg-[#12121B]">По имени</option>
+                </select>
+              </div>
+
+              {/* Add Account Button */}
+              <button
+                onClick={() => setAddModalOpen(true)}
+                className="clip-chamfer-sm flex h-8 items-center gap-1.5 bg-[#C8FF2E] px-3.5 font-display text-[11px] font-extrabold text-[#09090D] shadow-[0_0_16px_rgba(200,255,46,0.25)] transition hover:bg-[#d8ff66] active:scale-95 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
+                ДОБАВИТЬ
+              </button>
+            </div>
+          </div>
+
+          {/* Account Grid */}
+          {!initialized ? (
+            <div className="mt-8 grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {[1, 2].map((n) => (
+                <div
+                  key={n}
+                  className="h-44 animate-pulse rounded-xs border border-[#222234] bg-[#12121B]/70"
+                />
+              ))}
+            </div>
+          ) : filteredAccounts.length === 0 ? (
+            <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-xs border border-dashed border-[#2A2A40] bg-[#101018]/60 p-10 text-center">
+              <div className="font-mono-tech text-[11px] tracking-[0.2em] text-[#FF2A5F]">
+                {accounts.length === 0 ? 'EMPTY SWITCHBOARD' : 'NO MATCHES'}
+              </div>
+              <div className="mt-2 font-display text-base font-bold text-white">
+                {accounts.length === 0
+                  ? 'Добавь свои аккаунты ChatGPT'
+                  : 'Ничего не найдено по фильтру'}
+              </div>
+              <p className="mt-1.5 max-w-sm text-xs text-[#8E8EAA]">
+                {accounts.length === 0
+                  ? 'После добавления ты сможешь отслеживать 5ч и 7д лимиты на каждом слоте и переключать Codex одним кликом.'
+                  : 'Попробуй очистить строку поиска.'}
+              </p>
+              {accounts.length === 0 && (
+                <button
+                  onClick={() => setAddModalOpen(true)}
+                  className="clip-chamfer-sm mt-5 flex items-center gap-2 bg-[#FF2A5F] px-5 py-2.5 font-display text-xs font-extrabold text-white shadow-[0_0_24px_rgba(255,42,95,0.4)] transition hover:bg-[#ff4272] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  ПОДКЛЮЧИТЬ АККАУНТ
+                </button>
+              )}
+            </div>
+          ) : (
+            <motion.div
+              layout
+              className="mt-4 grid grid-cols-1 gap-3.5 pb-6 xl:grid-cols-2"
+            >
+              <AnimatePresence mode="popLayout">
+                {filteredAccounts.map((acc) => (
+                  <AccountCard
+                    key={acc.id}
+                    account={acc}
+                    isActive={acc.id === activeAccountId}
+                    nowMs={nowMs}
+                  />
+                ))}
+              </AnimatePresence>
+            </motion.div>
+          )}
+        </main>
+
+        {/* Right Showcase Stage: ERIS */}
+        {!settings.compactMode && <ErisStage activeAccount={activeAccount} />}
+      </div>
+
+      {/* Overlays */}
+      <AddAccountModal />
+      <SettingsDrawer />
+      <SwitchCutIn />
+      <ToastStack />
+    </div>
+  );
+};

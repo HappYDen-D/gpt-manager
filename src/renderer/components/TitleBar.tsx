@@ -1,0 +1,132 @@
+import React from 'react';
+import {
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  Minus,
+  RefreshCw,
+  Settings,
+  Sparkles,
+  Square,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useManagerStore } from '../store/useManagerStore';
+
+export const TitleBar: React.FC = () => {
+  const {
+    codexCliVersion,
+    daemonRunning,
+    settings,
+    isRefreshingAll,
+    accounts,
+    updateSettings,
+    refreshAll,
+    setSettingsOpen,
+  } = useManagerStore();
+
+  return (
+    <header className="drag-region relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#222232] bg-[#0B0B11]/95 px-4 backdrop-blur-md">
+      {/* Left: Brand */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex h-7 w-7 items-center justify-center bg-[#FF2A5F] clip-chamfer-sm shadow-[0_0_16px_rgba(255,42,95,0.45)]">
+          <Zap className="h-4 w-4 fill-[#09090D] text-[#09090D]" />
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-xs font-extrabold tracking-wider text-white">
+            GPT MANAGER
+          </span>
+          <span className="font-mono-tech text-[10px] font-semibold tracking-widest text-[#FF2A5F]">
+            // ERIS SWITCHBOARD
+          </span>
+        </div>
+
+        {/* Codex CLI pill */}
+        <div className="ml-2 hidden items-center gap-1.5 rounded-sm border border-[#252536] bg-[#12121A] px-2 py-0.5 sm:flex">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              codexCliVersion ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]' : 'bg-[#FF2A5F]'
+            }`}
+          />
+          <span className="font-mono-tech text-[10px] text-[#9A9AB5]">
+            {codexCliVersion || 'codex CLI не найден'}
+          </span>
+          {daemonRunning && (
+            <span className="ml-1 rounded-xs bg-[#C8FF2E]/15 px-1 font-mono-tech text-[9px] text-[#C8FF2E]">
+              DAEMON
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Quick Toggles & Window Controls */}
+      <div className="no-drag flex items-center gap-1.5">
+        <button
+          onClick={() => void refreshAll()}
+          disabled={isRefreshingAll || accounts.length === 0}
+          title="Обновить лимиты всех аккаунтов"
+          className="flex h-7 items-center gap-1.5 rounded-xs border border-[#2A2A3D] bg-[#14141F] px-2.5 text-[11px] font-medium text-[#E5E5F2] transition hover:border-[#C8FF2E]/60 hover:text-[#C8FF2E] disabled:opacity-40 cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingAll ? 'animate-spin text-[#C8FF2E]' : ''}`} />
+          <span className="hidden md:inline">Обновить все</span>
+        </button>
+
+        <button
+          onClick={() => void updateSettings({ privacyMode: !settings.privacyMode })}
+          title={settings.privacyMode ? 'Показать почты' : 'Скрыть почты (Privacy Mode)'}
+          className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
+            settings.privacyMode
+              ? 'border-[#FF2A5F]/70 bg-[#FF2A5F]/15 text-[#FF2A5F]'
+              : 'border-[#252536] bg-[#14141F] text-[#9A9AB5] hover:text-white'
+          }`}
+        >
+          {settings.privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        </button>
+
+        <button
+          onClick={() => void updateSettings({ compactMode: !settings.compactMode })}
+          title={settings.compactMode ? 'Показать сцену Эрис' : 'Компактный режим (скрыть сцену Эрис)'}
+          className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
+            !settings.compactMode
+              ? 'border-[#FF2A5F]/50 bg-[#FF2A5F]/10 text-[#FF5C85]'
+              : 'border-[#252536] bg-[#14141F] text-[#9A9AB5] hover:text-white'
+          }`}
+        >
+          {settings.compactMode ? <LayoutGrid className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+        </button>
+
+        <button
+          onClick={() => setSettingsOpen(true)}
+          title="Настройки"
+          className="flex h-7 w-7 items-center justify-center rounded-xs border border-[#252536] bg-[#14141F] text-[#9A9AB5] transition hover:border-[#3A3A52] hover:text-white cursor-pointer"
+        >
+          <Settings className="h-3.5 w-3.5" />
+        </button>
+
+        <div className="mx-1 h-4 w-px bg-[#252536]" />
+
+        <button
+          onClick={() => void window.gptManager.windowMinimize()}
+          className="flex h-7 w-8 items-center justify-center text-[#9A9AB5] transition hover:bg-[#1E1E2C] hover:text-white cursor-pointer"
+          aria-label="Свернуть"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={() => void window.gptManager.windowMaximize()}
+          className="flex h-7 w-8 items-center justify-center text-[#9A9AB5] transition hover:bg-[#1E1E2C] hover:text-white cursor-pointer"
+          aria-label="Развернуть"
+        >
+          <Square className="h-3 w-3" />
+        </button>
+        <button
+          onClick={() => void window.gptManager.windowClose()}
+          className="flex h-7 w-8 items-center justify-center text-[#9A9AB5] transition hover:bg-[#FF2A5F] hover:text-white cursor-pointer"
+          aria-label="Закрыть"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </header>
+  );
+};

@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+release/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local dev / scratch / raw assets
+.env
+.env.*
+scratch/
+raw_art/
+*.bak
+*.tmp
+auth.json
+vault.dat
+accounts.meta.json

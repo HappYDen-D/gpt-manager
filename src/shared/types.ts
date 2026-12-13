@@ -1,0 +1,129 @@
+export type PlanType = 'free' | 'plus' | 'pro' | 'team' | 'enterprise' | 'unknown';
+
+export type AccountStatus = 'ok' | 'limited' | 'relogin' | 'error' | 'unknown';
+
+export type ErisMood = 'idle' | 'hyped' | 'tease' | 'burned' | 'scanning' | 'welcome';
+
+export interface QuotaWindow {
+  /** 0..100 — сколько процентов ИСПОЛЬЗОВАНО */
+  usedPercent: number;
+  /** 0..100 — сколько процентов ОСТАЛОСЬ (удобнее глазу) */
+  remainingPercent: number;
+  /** Длительность окна в минутах (300 = 5h, 10080 = 7d) */
+  windowDurationMins: number;
+  /** Unix timestamp в секундах */
+  resetsAt: number | null;
+}
+
+export interface ExtraLimit {
+  limitId: string;
+  limitName: string | null;
+  primary: QuotaWindow | null;
+  secondary: QuotaWindow | null;
+}
+
+export interface CreditsInfo {
+  hasCredits: boolean;
+  unlimited: boolean;
+  balance: string | null;
+}
+
+export interface QuotaSnapshot {
+  fetchedAt: number;
+  planType: PlanType;
+  ordinaryUsageAllowed: boolean;
+  spendControlReached: boolean;
+  rateLimitReachedType: string | null;
+  primary: QuotaWindow | null;
+  secondary: QuotaWindow | null;
+  extraLimits: ExtraLimit[];
+  credits: CreditsInfo | null;
+}
+
+export interface AccountProfile {
+  /** Уникальный ID профиля (chatgpt_account_id или sub/hash) */
+  id: string;
+  email: string;
+  name: string;
+  label: string;
+  note: string;
+  accentColor: string;
+  planType: PlanType;
+  subscriptionUntil: string | null;
+  addedAt: number;
+  lastSwitchedAt: number | null;
+  lastCheckedAt: number | null;
+  status: AccountStatus;
+  lastError: string | null;
+  quota: QuotaSnapshot | null;
+}
+
+export interface AppSettings {
+  privacyMode: boolean;
+  compactMode: boolean;
+  autoRefreshMinutes: number; // 0 = выкл
+  minimizeToTray: boolean;
+  restartDaemonOnSwitch: boolean;
+  reducedMotion: boolean;
+  codexHomeOverride: string;
+}
+
+export interface AppStateSnapshot {
+  accounts: AccountProfile[];
+  activeAccountId: string | null;
+  codexCliVersion: string | null;
+  daemonRunning: boolean;
+  settings: AppSettings;
+}
+
+export interface LoginSessionEvent {
+  sessionId: string;
+  state: 'starting' | 'waiting_browser' | 'device_code' | 'success' | 'error' | 'cancelled';
+  authUrl?: string;
+  deviceCode?: string;
+  verificationUrl?: string;
+  message?: string;
+  account?: AccountProfile;
+}
+
+export interface RefreshProgressEvent {
+  accountId: string;
+  phase: 'started' | 'done' | 'error';
+  account?: AccountProfile;
+  error?: string;
+}
+
+export interface SwitchResult {
+  ok: boolean;
+  activeAccountId: string | null;
+  account?: AccountProfile;
+  daemonRestarted?: boolean;
+  error?: string;
+}
+
+export interface GptManagerApi {
+  getState: () => Promise<AppStateSnapshot>;
+  importCurrentCodex: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
+  importAuthFile: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
+  startLogin: (mode: 'oauth' | 'device') => Promise<{ sessionId: string }>;
+  cancelLogin: (sessionId: string) => Promise<void>;
+  openInIncognito: (url: string) => Promise<{ ok: boolean; browser?: string; error?: string }>;
+  openExternal: (url: string) => Promise<void>;
+  copyText: (text: string) => Promise<void>;
+  refreshAccount: (accountId: string) => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
+  refreshAll: () => Promise<{ ok: boolean; updated: number; failed: number }>;
+  switchAccount: (accountId: string) => Promise<SwitchResult>;
+  smartSwitch: () => Promise<SwitchResult>;
+  updateAccountMeta: (
+    accountId: string,
+    patch: { label?: string; note?: string; accentColor?: string }
+  ) => Promise<AccountProfile | null>;
+  deleteAccount: (accountId: string) => Promise<{ ok: boolean }>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  windowMinimize: () => Promise<void>;
+  windowMaximize: () => Promise<void>;
+  windowClose: () => Promise<void>;
+  onLoginEvent: (cb: (ev: LoginSessionEvent) => void) => () => void;
+  onRefreshProgress: (cb: (ev: RefreshProgressEvent) => void) => () => void;
+  onStateChanged: (cb: (state: AppStateSnapshot) => void) => () => void;
+}

@@ -1,0 +1,185 @@
+import { spawn, execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import crypto from 'node:crypto';
+import type { QuotaSnapshot } from '../shared/types';
+import { parseRateLimitsRpcResult } from './quota-parser';
+
+export interface ProbeQuotaResult {
+  quota: QuotaSnapshot;
+  updatedAuthJson: string | null;
+}
+
+function getCodexSpawnSpec(args: string[]): { command: string; args: string[] } {
+  if (process.platform === 'win32') {
+    return {
+      command: process.env.ComSpec || 'cmd.exe',
+      args: ['/d', '/s', '/c', 'codex', ...args],
+    };
+  }
+  return { command: 'codex', args };
+}
+
+export function getCodexVersion(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const spec = getCodexSpawnSpec(['--version']);
+    execFile(spec.command, spec.args, { timeout: 5000, windowsHide: true }, (err, stdout) => {
+      if (err) return resolve(null);
+      const line = stdout.trim().split(/\r?\n/)[0]?.trim();
+      resolve(line || null);
+    });
+  });
+}
+
+export function isCodexDaemonRunning(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const spec = getCodexSpawnSpec(['app-server', 'daemon', 'version']);
+    execFile(spec.command, spec.args, { timeout: 4000, windowsHide: true }, (err, stdout) => {
+      if (err) return resolve(false);
+      resolve(stdout.trim().startsWith('{'));
+    });
+  });
+}
+
+export function restartCodexDaemon(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const spec = getCodexSpawnSpec(['app-server', 'daemon', 'restart']);
+    execFile(spec.command, spec.args, { timeout: 10000, windowsHide: true }, (err) => {
+      resolve(!err);
+    });
+  });
+}
+
+export async function probeAccountQuota(
+  rawAuthJson: string,
+  timeoutMs = 20000
+): Promise<ProbeQuotaResult> {
+  const tempDir = path.join(os.tmpdir(), `gpt-mgr-probe-${crypto.randomUUID()}`);
+  fs.mkdirSync(tempDir, { recursive: true });
+  const tempAuthPath = path.join(tempDir, 'auth.json');
+  fs.writeFileSync(tempAuthPath, rawAuthJson, 'utf8');
+
+  try {
+    const result = await new Promise<unknown>((resolve, reject) => {
+      const spec = getCodexSpawnSpec(['app-server', '--stdio']);
+      const child = spawn(spec.command, spec.args, {
+        env: { ...process.env, CODEX_HOME: tempDir },
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      let settled = false;
+      let stderrBuf = '';
+
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          child.kill();
+        } catch {
+          // ignore
+        }
+        fn();
+      };
+
+      const timer = setTimeout(() => {
+        finish(() => reject(new Error('Таймаут опроса лимитов Codex (20с)')));
+      }, timeoutMs);
+
+      const send = (msg: Record<string, unknown>) => {
+        if (child.stdin && !child.stdin.destroyed) {
+          child.stdin.write(`${JSON.stringify(msg)}\n`, 'utf8');
+        }
+      };
+
+      child.stderr?.on('data', (chunk: Buffer) => {
+        stderrBuf += chunk.toString('utf8');
+      });
+
+      child.on('error', (err) => {
+        finish(() => reject(new Error(`Не удалось запустить codex app-server: ${err.message}`)));
+      });
+
+      child.on('close', (code) => {
+        if (!settled) {
+          finish(() =>
+            reject(
+              new Error(
+                stderrBuf.trim() || `codex app-server завершился преждевременно (код ${code ?? '?'})`
+              )
+            )
+          );
+        }
+      });
+
+      const rl = readline.createInterface({ input: child.stdout! });
+      let initDone = false;
+
+      rl.on('line', (line) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('{')) return;
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(trimmed);
+        } catch {
+          return;
+        }
+
+        if (msg.id === 1 && !initDone) {
+          initDone = true;
+          send({ jsonrpc: '2.0', method: 'initialized', params: {} });
+          send({ jsonrpc: '2.0', id: 2, method: 'account/rateLimits/read', params: {} });
+          return;
+        }
+
+        if (msg.id === 2) {
+          if (msg.error) {
+            const errObj = msg.error as { message?: string; code?: number };
+            finish(() => reject(new Error(errObj.message || 'Ошибка чтения лимитов ChatGPT')));
+          } else {
+            finish(() => resolve(msg.result));
+          }
+        }
+      });
+
+      send({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          clientInfo: { name: 'gpt-manager', version: '1.0.0' },
+          capabilities: { experimentalApi: true },
+        },
+      });
+    });
+
+    const quota = parseRateLimitsRpcResult(result);
+    let updatedAuthJson: string | null = null;
+    try {
+      const afterStr = fs.readFileSync(tempAuthPath, 'utf8');
+      if (afterStr && afterStr !== rawAuthJson) {
+        updatedAuthJson = afterStr;
+      }
+    } catch {
+      // ignore
+    }
+
+    return { quota, updatedAuthJson };
+  } finally {
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {
+      // Windows file handle cleanup retry
+      setTimeout(() => {
+        try {
+          fs.rmSync(tempDir, { recursive: true, force: true });
+        } catch {
+          // ignore
+        }
+      }, 1500);
+    }
+  }
+}

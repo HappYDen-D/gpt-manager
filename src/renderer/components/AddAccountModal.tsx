@@ -1,0 +1,278 @@
+import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  Globe,
+  KeyRound,
+  Loader2,
+  Shield,
+  X,
+} from 'lucide-react';
+import { useManagerStore } from '../store/useManagerStore';
+
+export const AddAccountModal: React.FC = () => {
+  const {
+    addModalOpen,
+    loginEvent,
+    setAddModalOpen,
+    startLogin,
+    cancelLogin,
+    clearLoginEvent,
+    importCurrentCodex,
+    importAuthFile,
+    pushToast,
+  } = useManagerStore();
+
+  const isRunning =
+    loginEvent &&
+    (loginEvent.state === 'starting' ||
+      loginEvent.state === 'waiting_browser' ||
+      loginEvent.state === 'device_code');
+
+  const handleClose = async () => {
+    if (isRunning) {
+      await cancelLogin();
+    } else {
+      clearLoginEvent();
+    }
+    setAddModalOpen(false);
+  };
+
+  const handleIncognito = async (url: string) => {
+    const res = await window.gptManager.openInIncognito(url);
+    if (res.ok) {
+      pushToast('info', 'Открыто в Инкогнито', res.browser);
+    } else {
+      pushToast('error', 'Не удалось открыть Инкогнито', res.error);
+    }
+  };
+
+  const handleCopy = async (text: string, label: string) => {
+    await window.gptManager.copyText(text);
+    pushToast('info', `${label} скопирован`);
+  };
+
+  return (
+    <AnimatePresence>
+      {addModalOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => void handleClose()}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="clip-chamfer relative w-full max-w-lg border border-[#303048] bg-[#11111A] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
+          >
+            {/* Accent top bar */}
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#FF2A5F] via-[#C8FF2E] to-transparent" />
+
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#FF2A5F]">
+                  ISOLATED CODEX_HOME // SAFE AUTH
+                </div>
+                <h2 className="mt-1 font-display text-lg font-extrabold text-white">
+                  Добавить аккаунт ChatGPT
+                </h2>
+              </div>
+              <button
+                onClick={() => void handleClose()}
+                className="flex h-8 w-8 items-center justify-center rounded-xs border border-[#28283D] bg-[#181826] text-[#9A9AB5] transition hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-2 text-xs leading-relaxed text-[#9A9AB5]">
+              Логин проходит в изолированной песочнице — твой текущий активный слот в Codex не собьётся.
+              Токены сохраняются зашифрованно через Windows DPAPI.
+            </p>
+
+            {/* Body: Active login flow OR method picker */}
+            {loginEvent ? (
+              <div className="mt-5 rounded-xs border border-[#28283E] bg-[#0B0B12] p-4">
+                {loginEvent.state === 'success' ? (
+                  <div className="flex flex-col items-center py-3 text-center">
+                    <CheckCircle2 className="h-10 w-10 text-[#C8FF2E]" />
+                    <div className="mt-2 font-display text-base font-bold text-white">
+                      Слот подключён!
+                    </div>
+                    <div className="mt-1 font-mono-tech text-xs text-[#A5A5C2]">
+                      {loginEvent.account?.email}
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <button
+                        onClick={() => clearLoginEvent()}
+                        className="rounded-xs border border-[#2F2F48] bg-[#181826] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#C8FF2E]/60 cursor-pointer"
+                      >
+                        Добавить ещё один
+                      </button>
+                      <button
+                        onClick={() => void handleClose()}
+                        className="clip-chamfer-sm bg-[#C8FF2E] px-5 py-2 font-display text-xs font-extrabold text-[#09090D] transition hover:bg-[#d7ff61] cursor-pointer"
+                      >
+                        ГОТОВО
+                      </button>
+                    </div>
+                  </div>
+                ) : loginEvent.state === 'error' ? (
+                  <div className="flex flex-col gap-3">
+                    <div className="font-display text-sm font-bold text-[#FF5C85]">
+                      Ошибка авторизации
+                    </div>
+                    <div className="max-h-28 overflow-auto rounded-xs bg-[#181118] p-2.5 font-mono-tech text-[11px] text-[#FF8CA8]">
+                      {loginEvent.message}
+                    </div>
+                    <button
+                      onClick={() => clearLoginEvent()}
+                      className="self-start rounded-xs border border-[#303048] bg-[#1A1A28] px-3.5 py-2 text-xs font-semibold text-white hover:border-[#FF2A5F] cursor-pointer"
+                    >
+                      Попробовать снова
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#00E5FF]" />
+                      <span className="text-xs font-semibold text-white">
+                        {loginEvent.message || 'Ожидаю завершения входа в браузере...'}
+                      </span>
+                    </div>
+
+                    {loginEvent.deviceCode && (
+                      <div className="flex items-center justify-between rounded-xs border border-[#C8FF2E]/40 bg-[#C8FF2E]/10 px-3.5 py-2.5">
+                        <div>
+                          <div className="font-mono-tech text-[9px] text-[#C8FF2E]">КОД УСТРОЙСТВА</div>
+                          <div className="font-mono-tech text-xl font-bold tracking-[0.2em] text-white">
+                            {loginEvent.deviceCode}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => void handleCopy(loginEvent.deviceCode!, 'Код')}
+                          className="flex items-center gap-1.5 rounded-xs bg-[#C8FF2E] px-3 py-1.5 font-mono-tech text-xs font-bold text-[#09090D] cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Копировать
+                        </button>
+                      </div>
+                    )}
+
+                    {loginEvent.authUrl && (
+                      <div className="flex flex-col gap-2">
+                        <div className="rounded-xs border border-[#232336] bg-[#12121B] p-2 font-mono-tech text-[10px] text-[#8E8EAA] break-all line-clamp-2">
+                          {loginEvent.authUrl}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => void handleIncognito(loginEvent.authUrl!)}
+                            className="clip-chamfer-sm flex flex-1 items-center justify-center gap-1.5 bg-[#FF2A5F] px-3.5 py-2 font-display text-[11px] font-bold text-white shadow-[0_0_16px_rgba(255,42,95,0.35)] transition hover:bg-[#ff4272] cursor-pointer"
+                          >
+                            <Shield className="h-3.5 w-3.5" />
+                            ОТКРЫТЬ В ИНКОГНИТО
+                          </button>
+                          <button
+                            onClick={() => void window.gptManager.openExternal(loginEvent.authUrl!)}
+                            className="flex items-center gap-1.5 rounded-xs border border-[#2C2C44] bg-[#181826] px-3 py-2 text-xs font-medium text-[#E5E5F2] hover:border-white/30 cursor-pointer"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Браузер
+                          </button>
+                          <button
+                            onClick={() => void handleCopy(loginEvent.authUrl!, 'URL')}
+                            className="flex items-center gap-1.5 rounded-xs border border-[#2C2C44] bg-[#181826] px-3 py-2 text-xs font-medium text-[#E5E5F2] hover:border-white/30 cursor-pointer"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            Копировать
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-[#7E7E9A]">
+                          Совет: если в обычном браузере уже открыт старый аккаунт ChatGPT, жми{' '}
+                          <strong className="text-[#FF5C85]">«Открыть в Инкогнито»</strong> — так войдёшь в новый без разлогина.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        onClick={() => void cancelLogin()}
+                        className="text-xs text-[#8E8EAA] hover:text-[#FF5C85] cursor-pointer"
+                      >
+                        Отменить авторизацию
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="mt-5 grid grid-cols-1 gap-2.5">
+                <button
+                  onClick={() => void startLogin('oauth')}
+                  className="clip-chamfer-sm group flex items-center justify-between border border-[#FF2A5F]/50 bg-[#FF2A5F]/12 p-4 text-left transition hover:bg-[#FF2A5F]/20 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-10 w-10 items-center justify-center bg-[#FF2A5F] text-white">
+                      <Globe className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="font-display text-sm font-bold text-white">
+                        Войти через браузер (OAuth)
+                      </div>
+                      <div className="mt-0.5 text-xs text-[#B5B5CF]">
+                        Стандартный вход OpenAI + кнопка Инкогнито для 2-го/3-го аккаунта
+                      </div>
+                    </div>
+                  </div>
+                  <span className="font-mono-tech text-[10px] font-bold text-[#C8FF2E]">РЕКОМЕНДУЕМ</span>
+                </button>
+
+                <button
+                  onClick={() => void startLogin('device')}
+                  className="flex items-center gap-3.5 rounded-xs border border-[#28283E] bg-[#161623] p-3.5 text-left transition hover:border-[#00E5FF]/50 hover:bg-[#1A1A2A] cursor-pointer"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xs bg-[#00E5FF]/15 text-[#00E5FF]">
+                    <KeyRound className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-white">Вход по коду устройства (Device Auth)</div>
+                    <div className="text-xs text-[#8E8EAA]">
+                      Удобно, если хочешь залогиниться в другом профиле браузера или с телефона
+                    </div>
+                  </div>
+                </button>
+
+                <div className="mt-1 grid grid-cols-2 gap-2.5">
+                  <button
+                    onClick={() => void importCurrentCodex().then(() => setAddModalOpen(false))}
+                    className="flex items-center justify-center gap-2 rounded-xs border border-[#28283E] bg-[#151520] px-3 py-2.5 text-xs font-medium text-[#D5D5E8] transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E] cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Из текущего ~/.codex
+                  </button>
+                  <button
+                    onClick={() => void importAuthFile()}
+                    className="flex items-center justify-center gap-2 rounded-xs border border-[#28283E] bg-[#151520] px-3 py-2.5 text-xs font-medium text-[#D5D5E8] transition hover:border-white/30 hover:text-white cursor-pointer"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Импорт auth.json
+                  </button>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};

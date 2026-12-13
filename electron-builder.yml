@@ -1,0 +1,29 @@
+appId: com.happyden.gptmanager
+productName: GPT Manager
+copyright: Copyright © 2026 HappyDen
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.png
+  - package.json
+asar: true
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: GPT Manager
+portable:
+  artifactName: GPT-Manager-${version}-Portable.exe
