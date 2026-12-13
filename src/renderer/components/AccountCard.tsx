@@ -130,6 +130,16 @@ export const AccountCard: React.FC<AccountCardProps> = ({
       {/* Left vertical status edge */}
       <div className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: edgeColor }} />
 
+      {/* Subtle companion hover sheen */}
+      {!isActive && !isExhausted && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1px] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+          style={{
+            background: `linear-gradient(90deg, ${comp.accent}CC 0%, transparent 72%)`,
+          }}
+        />
+      )}
+
       {/* Scanning wave during refresh */}
       {isRefreshing && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden">

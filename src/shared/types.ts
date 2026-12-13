@@ -85,6 +85,7 @@ export interface AppSettings {
   autoRefreshMinutes: number; // 0 = выкл
   minimizeToTray: boolean;
   restartDaemonOnSwitch: boolean;
+  restartCodexDesktopOnSwitch: boolean;
   reducedMotion: boolean;
   codexHomeOverride: string;
   soundEnabled: boolean;
@@ -99,6 +100,7 @@ export interface AppStateSnapshot {
   activeAccountId: string | null;
   codexCliVersion: string | null;
   daemonRunning: boolean;
+  codexDesktopRunning: boolean;
   shortcutRegistered: boolean;
   activityLog: ActivityLogEntry[];
   settings: AppSettings;
@@ -126,11 +128,13 @@ export interface SwitchResult {
   activeAccountId: string | null;
   account?: AccountProfile;
   daemonRestarted?: boolean;
+  desktopRestarted?: boolean;
   error?: string;
 }
 
 export interface GptManagerApi {
   getState: () => Promise<AppStateSnapshot>;
+  restartCodexDesktop: () => Promise<{ ok: boolean; restarted: boolean; error?: string }>;
   importCurrentCodex: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   importAuthFile: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   startLogin: (mode: 'oauth' | 'device') => Promise<{ sessionId: string }>;

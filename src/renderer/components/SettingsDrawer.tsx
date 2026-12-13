@@ -57,7 +57,7 @@ export const SettingsDrawer: React.FC = () => {
                     className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
                     style={{ color: comp.accent }}
                   >
-                    SYSTEM CONFIG // v2.0
+                    SYSTEM CONFIG // v2.0.1
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>
@@ -119,12 +119,13 @@ export const SettingsDrawer: React.FC = () => {
                       void updateSettings({ soundEnabled: next });
                       if (next) setTimeout(() => sfx.playSwitch(false), 30);
                     }}
+                    style={settings.soundEnabled ? { backgroundColor: comp.accent } : undefined}
                     className={`relative h-5 w-9 rounded-full transition-colors cursor-pointer ${
-                      settings.soundEnabled ? 'bg-[#FF2A5F]' : 'bg-[#2A2A3F]'
+                      settings.soundEnabled ? '' : 'bg-[#2A2A3F]'
                     }`}
                   >
                     <span
-                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
                         settings.soundEnabled ? 'translate-x-4' : 'translate-x-0.5'
                       }`}
                     />
@@ -144,7 +145,8 @@ export const SettingsDrawer: React.FC = () => {
                         sfx.configure(true, v);
                         void updateSettings({ soundVolume: v });
                       }}
-                      className="h-1.5 flex-1 accent-[#FF2A5F] cursor-pointer"
+                      style={{ accentColor: comp.accent }}
+                      className="h-1.5 flex-1 cursor-pointer"
                     />
                     <button
                       onClick={() => sfx.playSwitch(true)}
@@ -160,7 +162,7 @@ export const SettingsDrawer: React.FC = () => {
               <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Keyboard className="h-4 w-4 text-[#FF2A5F]" />
+                    <Keyboard className="h-4 w-4" style={{ color: comp.accent }} />
                     <span className="text-xs font-semibold text-white">Глобальный хоткей авто-свитча</span>
                   </div>
                   {settings.globalShortcut && (
@@ -201,33 +203,45 @@ export const SettingsDrawer: React.FC = () => {
               {/* Behavior Toggles */}
               <div className="flex flex-col gap-2.5">
                 <ToggleRow
-                  title="Запускать вместе с Windows"
-                  desc="Автостарт приложения при входе в систему"
-                  checked={settings.launchOnStartup}
-                  onChange={(v) => void updateSettings({ launchOnStartup: v })}
-                />
-                <ToggleRow
-                  title="Сворачивать в трей при закрытии"
-                  desc="Быстрый свитч аккаунтов прямо из трея Windows"
-                  checked={settings.minimizeToTray}
-                  onChange={(v) => void updateSettings({ minimizeToTray: v })}
-                />
-                <ToggleRow
-                  title="Уведомления при свитче хоткеем"
-                  desc="Системное уведомление от Эрис с именем нового слота"
-                  checked={settings.notifyOnGlobalSwitch}
-                  onChange={(v) => void updateSettings({ notifyOnGlobalSwitch: v })}
+                  title="Перезапускать Codex Desktop при свитче"
+                  desc="Если открыто окно Codex Desktop, мягко перезапустит его, чтобы сразу подхватился новый слот"
+                  checked={settings.restartCodexDesktopOnSwitch}
+                  accent={comp.accent}
+                  onChange={(v) => void updateSettings({ restartCodexDesktopOnSwitch: v })}
                 />
                 <ToggleRow
                   title="Перезапускать codex daemon при свитче"
                   desc="Если запущен фоновый codex app-server daemon — автоматически обновит сессию"
                   checked={settings.restartDaemonOnSwitch}
+                  accent={comp.accent}
                   onChange={(v) => void updateSettings({ restartDaemonOnSwitch: v })}
                 />
                 <ToggleRow
+                  title="Уведомления при свитче хоткеем"
+                  desc={`Системное уведомление от ${comp.name} с именем нового слота`}
+                  checked={settings.notifyOnGlobalSwitch}
+                  accent={comp.accent}
+                  onChange={(v) => void updateSettings({ notifyOnGlobalSwitch: v })}
+                />
+                <ToggleRow
+                  title="Сворачивать в трей при закрытии"
+                  desc="Быстрый свитч аккаунтов прямо из трея Windows"
+                  checked={settings.minimizeToTray}
+                  accent={comp.accent}
+                  onChange={(v) => void updateSettings({ minimizeToTray: v })}
+                />
+                <ToggleRow
+                  title="Запускать вместе с Windows"
+                  desc="Автостарт приложения при входе в систему"
+                  checked={settings.launchOnStartup}
+                  accent={comp.accent}
+                  onChange={(v) => void updateSettings({ launchOnStartup: v })}
+                />
+                <ToggleRow
                   title="Уменьшить анимации"
-                  desc="Отключает параллакс, дыхание Эрис и Switch Cut-In"
+                  desc="Отключает параллакс, дыхание напарницы и Switch Cut-In"
                   checked={settings.reducedMotion}
+                  accent={comp.accent}
                   onChange={(v) => void updateSettings({ reducedMotion: v })}
                 />
               </div>
@@ -308,8 +322,9 @@ const ToggleRow: React.FC<{
   title: string;
   desc: string;
   checked: boolean;
+  accent: string;
   onChange: (val: boolean) => void;
-}> = ({ title, desc, checked, onChange }) => (
+}> = ({ title, desc, checked, accent, onChange }) => (
   <button
     onClick={() => {
       sfx.playClick();
@@ -322,12 +337,13 @@ const ToggleRow: React.FC<{
       <div className="mt-0.5 text-[11px] text-[#8A8AA6]">{desc}</div>
     </div>
     <div
+      style={checked ? { backgroundColor: accent } : undefined}
       className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-        checked ? 'bg-[#FF2A5F]' : 'bg-[#2A2A3F]'
+        checked ? '' : 'bg-[#2A2A3F]'
       }`}
     >
       <span
-        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
           checked ? 'translate-x-4' : 'translate-x-0.5'
         }`}
       />

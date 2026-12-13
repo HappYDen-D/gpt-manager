@@ -32,6 +32,7 @@ interface ManagerStore {
   activeAccountId: string | null;
   codexCliVersion: string | null;
   daemonRunning: boolean;
+  codexDesktopRunning: boolean;
   shortcutRegistered: boolean;
   activityLog: ActivityLogEntry[];
   settings: AppSettings;
@@ -39,6 +40,7 @@ interface ManagerStore {
   activeTab: 'slots' | 'fleet';
   refreshingIds: Record<string, boolean>;
   isRefreshingAll: boolean;
+  isRestartingDesktop: boolean;
   switchingId: string | null;
 
   searchQuery: string;
@@ -72,6 +74,7 @@ interface ManagerStore {
 
   refreshOne: (id: string) => Promise<void>;
   refreshAll: () => Promise<void>;
+  restartCodexDesktop: () => Promise<void>;
   switchTo: (id: string) => Promise<void>;
   smartSwitch: () => Promise<void>;
   importCurrentCodex: () => Promise<void>;
@@ -95,6 +98,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoRefreshMinutes: 15,
   minimizeToTray: true,
   restartDaemonOnSwitch: true,
+  restartCodexDesktopOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
   soundEnabled: true,
@@ -114,6 +118,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   activeAccountId: null,
   codexCliVersion: null,
   daemonRunning: false,
+  codexDesktopRunning: false,
   shortcutRegistered: false,
   activityLog: [],
   settings: DEFAULT_SETTINGS,
@@ -121,6 +126,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   activeTab: 'slots',
   refreshingIds: {},
   isRefreshingAll: false,
+  isRestartingDesktop: false,
   switchingId: null,
 
   searchQuery: '',
@@ -152,6 +158,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       activeAccountId: snap.activeAccountId,
       codexCliVersion: snap.codexCliVersion,
       daemonRunning: snap.daemonRunning,
+      codexDesktopRunning: Boolean(snap.codexDesktopRunning),
       shortcutRegistered: Boolean(snap.shortcutRegistered),
       activityLog: Array.isArray(snap.activityLog) ? snap.activityLog : [],
       settings: merged,
@@ -283,6 +290,24 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
     }
   },
 
+  restartCodexDesktop: async () => {
+    if (get().isRestartingDesktop) return;
+    sfx.playClick();
+    set({ isRestartingDesktop: true });
+    try {
+      const res = await window.gptManager.restartCodexDesktop();
+      if (res.ok && res.restarted) {
+        sfx.playSwitch(false);
+        get().pushToast('success', 'Codex Desktop перезапущен', 'Приложение подхватило текущий активный слот');
+      } else {
+        sfx.playWarn();
+        get().pushToast('error', 'Не удалось перезапустить Codex Desktop', res.error || 'Пакет OpenAI.Codex не найден');
+      }
+    } finally {
+      set({ isRestartingDesktop: false });
+    }
+  },
+
   switchTo: async (id) => {
     set({ switchingId: id });
     try {
@@ -318,13 +343,12 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
           }
         }, 5600);
 
-        get().pushToast(
-          'success',
-          `Codex переключён → ${res.account.label}`,
-          res.daemonRestarted
-            ? 'auth.json обновлён, демон перезапущен'
-            : 'auth.json обновлён — новые запуски Codex уже на этом слоте'
-        );
+        const switchDetails: string[] = ['auth.json обновлён'];
+        if (res.desktopRestarted) switchDetails.push('Codex Desktop перезапущен');
+        else if (res.daemonRestarted) switchDetails.push('демон перезапущен');
+        else switchDetails.push('новые запуски Codex уже на этом слоте');
+
+        get().pushToast('success', `Codex переключён → ${res.account.label}`, switchDetails.join(' · '));
       } else {
         sfx.playWarn();
         get().pushToast('error', 'Ошибка переключения', res.error || 'Неизвестная ошибка');
@@ -363,7 +387,13 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
         setTimeout(() => {
           if (get().cutIn?.id === cid) set({ cutIn: null });
         }, 820);
-        get().pushToast('success', `Авто-свитч → ${res.account.label}`, 'Выбран слот с лучшим запасом');
+        get().pushToast(
+          'success',
+          `Авто-свитч → ${res.account.label}`,
+          res.desktopRestarted
+            ? 'Лучший слот активен · Codex Desktop перезапущен'
+            : 'Выбран слот с лучшим запасом'
+        );
       } else {
         sfx.playWarn();
         get().pushToast('error', 'Авто-свитч невозможен', res.error || 'Нет свободных аккаунтов');

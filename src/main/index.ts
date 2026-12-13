@@ -31,6 +31,7 @@ import {
   startIsolatedCodexLogin,
 } from './codex-login';
 import { atomicWriteAuthFile, pickBestAccount } from './switcher';
+import { isCodexDesktopRunning, restartCodexDesktop } from './codex-desktop';
 import { isQuotaExhausted } from './quota-parser';
 import { revealWindow, TrayController } from './tray';
 
@@ -40,6 +41,7 @@ let tray: TrayController;
 let isQuitting = false;
 let codexVersionCache: string | null = null;
 let daemonRunningCache = false;
+let codexDesktopRunningCache = false;
 let shortcutRegisteredCache = false;
 let autoRefreshTimer: NodeJS.Timeout | null = null;
 
@@ -63,6 +65,7 @@ function buildStateSnapshot(): AppStateSnapshot {
     activeAccountId,
     codexCliVersion: codexVersionCache,
     daemonRunning: daemonRunningCache,
+    codexDesktopRunning: codexDesktopRunningCache,
     shortcutRegistered: shortcutRegisteredCache,
     activityLog: vault.listActivityLog(),
     settings,
@@ -237,14 +240,24 @@ async function performSwitchAccount(
       daemonRestarted = await restartCodexDaemon();
     }
 
+    let desktopRestarted = false;
+    if (vault.getSettings().restartCodexDesktopOnSwitch) {
+      const desktopRes = await restartCodexDesktop(false);
+      desktopRestarted = desktopRes.restarted;
+      codexDesktopRunningCache = desktopRes.restarted || (await isCodexDesktopRunning());
+    } else {
+      codexDesktopRunningCache = await isCodexDesktopRunning();
+    }
+
     const pRem = updated?.quota?.primary?.remainingPercent;
     const sRem = updated?.quota?.secondary?.remainingPercent;
     const quotaText =
       pRem != null ? `5ч: ${pRem}%${sRem != null ? ` · 7д: ${sRem}%` : ''}` : 'квота не проверена';
+    const restartSuffix = desktopRestarted ? ' · Codex Desktop перезапущен' : '';
 
     vault.appendLog(
       viaSmart ? 'smart_switch' : 'switch',
-      `${fromGlobalHotkey ? '[Хоткей] ' : ''}Codex переключён (${quotaText})`,
+      `${fromGlobalHotkey ? '[Хоткей] ' : ''}Codex переключён (${quotaText})${restartSuffix}`,
       updated?.label ?? account.label
     );
 
@@ -252,7 +265,7 @@ async function performSwitchAccount(
       const compName = vault.getSettings().companion === 'mira' ? 'Мира' : 'Серен';
       new Notification({
         title: `${compName} переключила Codex → ${updated?.label ?? account.label}`,
-        body: `Слот активен (${quotaText})`,
+        body: `Слот активен (${quotaText})${restartSuffix}`,
         icon: resolveIconPath(),
       }).show();
     }
@@ -263,6 +276,7 @@ async function performSwitchAccount(
       activeAccountId: targetId,
       account: updated ?? account,
       daemonRestarted,
+      desktopRestarted,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -336,6 +350,15 @@ function createWindow(): void {
     void mainWindow.loadFile(path.join(__dirname, '../../dist/index.html'));
   }
 
+  mainWindow.on('focus', () => {
+    void isCodexDesktopRunning().then((running) => {
+      if (running !== codexDesktopRunningCache) {
+        codexDesktopRunningCache = running;
+        broadcastState();
+      }
+    });
+  });
+
   mainWindow.on('close', (e) => {
     if (!isQuitting && vault.getSettings().minimizeToTray) {
       e.preventDefault();
@@ -347,8 +370,20 @@ function createWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('app:getState', async () => {
     codexVersionCache = codexVersionCache ?? (await getCodexVersion());
-    daemonRunningCache = await isCodexDaemonRunning();
+    const [daemon, desktop] = await Promise.all([isCodexDaemonRunning(), isCodexDesktopRunning()]);
+    daemonRunningCache = daemon;
+    codexDesktopRunningCache = desktop;
     return buildStateSnapshot();
+  });
+
+  ipcMain.handle('codex:restartDesktop', async () => {
+    const res = await restartCodexDesktop(true);
+    codexDesktopRunningCache = res.restarted || (await isCodexDesktopRunning());
+    if (res.restarted) {
+      vault.appendLog('switch', 'Codex Desktop перезапущен вручную');
+    }
+    broadcastState();
+    return { ok: res.restarted, restarted: res.restarted, error: res.error };
   });
 
   ipcMain.handle('accounts:importCurrentCodex', async () => {
@@ -473,6 +508,7 @@ if (!gotLock) {
 
     codexVersionCache = await getCodexVersion();
     daemonRunningCache = await isCodexDaemonRunning();
+    codexDesktopRunningCache = await isCodexDesktopRunning();
 
     tray = new TrayController({
       onShowWindow: () => revealWindow(mainWindow),

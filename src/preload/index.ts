@@ -9,6 +9,7 @@ import type {
 
 const api: GptManagerApi = {
   getState: () => ipcRenderer.invoke('app:getState'),
+  restartCodexDesktop: () => ipcRenderer.invoke('codex:restartDesktop'),
   importCurrentCodex: () => ipcRenderer.invoke('accounts:importCurrentCodex'),
   importAuthFile: () => ipcRenderer.invoke('accounts:importAuthFile'),
   startLogin: (mode) => ipcRenderer.invoke('accounts:startLogin', mode),

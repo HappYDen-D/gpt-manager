@@ -4,7 +4,9 @@ import {
   EyeOff,
   LayoutGrid,
   Minus,
+  Monitor,
   RefreshCw,
+  RotateCw,
   Settings,
   Sparkles,
   Square,
@@ -21,11 +23,14 @@ export const TitleBar: React.FC = () => {
   const {
     codexCliVersion,
     daemonRunning,
+    codexDesktopRunning,
+    isRestartingDesktop,
     settings,
     isRefreshingAll,
     accounts,
     updateSettings,
     refreshAll,
+    restartCodexDesktop,
     setSettingsOpen,
     setHoveredIntent,
   } = useManagerStore();
@@ -34,6 +39,14 @@ export const TitleBar: React.FC = () => {
 
   return (
     <header className="drag-region relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#222232] bg-[#0B0B11]/95 px-4 backdrop-blur-md">
+      {/* Subtle companion accent top hairline */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] opacity-80 transition-all duration-500"
+        style={{
+          background: `linear-gradient(90deg, ${comp.accent} 0%, rgba(200,255,46,0.55) 45%, transparent 100%)`,
+        }}
+      />
+
       {/* Left: Brand */}
       <div className="flex items-center gap-3">
         <div
@@ -73,6 +86,25 @@ export const TitleBar: React.FC = () => {
             </span>
           )}
         </div>
+
+        {/* Codex Desktop quick-restart status pill */}
+        {codexDesktopRunning && (
+          <button
+            onClick={() => void restartCodexDesktop()}
+            disabled={isRestartingDesktop}
+            title="Codex Desktop запущен — кликни, чтобы мягко перезапустить его с активным слотом"
+            style={{
+              borderColor: `${comp.accent}55`,
+              backgroundColor: `${comp.accent}12`,
+              color: comp.accent,
+            }}
+            className="no-drag hidden h-6 items-center gap-1.5 rounded-sm border px-2 font-mono-tech text-[10px] font-semibold transition hover:brightness-125 disabled:opacity-50 lg:flex cursor-pointer"
+          >
+            <Monitor className="h-3 w-3" />
+            <span>CODEX APP</span>
+            <RotateCw className={`h-2.5 w-2.5 opacity-80 ${isRestartingDesktop ? 'animate-spin' : ''}`} />
+          </button>
+        )}
       </div>
 
       {/* Right: Quick Toggles & Window Controls */}

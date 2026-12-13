@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoRefreshMinutes: 15,
   minimizeToTray: true,
   restartDaemonOnSwitch: true,
+  restartCodexDesktopOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
   soundEnabled: true,
