@@ -13,15 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
+import { COMPANIONS, getAccessGateTip } from '../data/companions';
 import { sfx } from '../utils/sound';
-import portraitAllure from '../assets/eris/portrait_allure.png';
-import portraitVictory from '../assets/eris/portrait_victory.png';
-import portraitWarning from '../assets/eris/portrait_warning.png';
 
 export const AddAccountModal: React.FC = () => {
   const {
     addModalOpen,
     loginEvent,
+    settings,
     setAddModalOpen,
     startLogin,
     cancelLogin,
@@ -30,6 +29,8 @@ export const AddAccountModal: React.FC = () => {
     importAuthFile,
     pushToast,
   } = useManagerStore();
+
+  const comp = COMPANIONS[settings.companion];
 
   const isRunning =
     loginEvent &&
@@ -64,21 +65,16 @@ export const AddAccountModal: React.FC = () => {
     pushToast('info', `${label} скопирован`);
   };
 
-  const portraitSrc =
+  const spriteSrc =
     loginEvent?.state === 'success'
-      ? portraitVictory
+      ? comp.sprites.hyped
       : loginEvent?.state === 'error'
-      ? portraitWarning
-      : portraitAllure;
-
-  const erisTip =
-    loginEvent?.state === 'success'
-      ? 'Слот на линии. Уже снимаю квоты — через пару секунд появятся цифры.'
-      : loginEvent?.state === 'error'
-      ? 'Не пустило. Проверь сессию в браузере и попробуй ещё раз.'
+      ? comp.sprites.warning
       : loginEvent?.authUrl
-      ? 'Если браузер подсовывает старый аккаунт — жми «Инкогнито», так чище.'
-      : 'Вход идёт в изолированной песочнице. Активный Codex даже не дёрнется.';
+      ? comp.sprites.stealth
+      : comp.sprites.welcome;
+
+  const tip = getAccessGateTip(settings.companion, loginEvent?.state, Boolean(loginEvent?.authUrl));
 
   return (
     <AnimatePresence>
@@ -99,44 +95,60 @@ export const AddAccountModal: React.FC = () => {
             className="clip-chamfer relative flex w-full max-w-2xl overflow-hidden border border-[#303048] bg-[#11111A] shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
           >
             {/* Accent top bar */}
-            <div className="absolute inset-x-0 top-0 z-30 h-[2px] bg-gradient-to-r from-[#FF2A5F] via-[#C8FF2E] to-transparent" />
+            <div
+              className="absolute inset-x-0 top-0 z-30 h-[2px]"
+              style={{
+                background: `linear-gradient(90deg, ${comp.accent} 0%, ${comp.secondary} 60%, transparent 100%)`,
+              }}
+            />
 
-            {/* Left Visual Column: Full Adult Seductive Eris Portrait */}
-            <div className="bg-hud-scanlines relative hidden w-[235px] shrink-0 flex-col justify-between overflow-hidden border-r border-[#242438] bg-gradient-to-b from-[#17111D] via-[#0F0F18] to-[#0A0A10] sm:flex">
-              <div className="pointer-events-none absolute -left-8 top-8 h-48 w-48 rounded-full bg-[#FF2A5F]/25 blur-[60px]" />
+            {/* Left Visual Column: Active Companion */}
+            <div className="bg-hud-scanlines relative hidden w-[235px] shrink-0 flex-col justify-between overflow-hidden border-r border-[#242438] bg-gradient-to-b from-[#151622] via-[#0F1019] to-[#0A0A10] sm:flex">
+              <div
+                className="pointer-events-none absolute -left-8 top-8 h-48 w-48 rounded-full blur-[65px]"
+                style={{ backgroundColor: comp.bgTint }}
+              />
               <div className="relative z-10 px-4 pt-4">
-                <div className="font-mono-tech text-[9px] font-bold tracking-[0.22em] text-[#FF5C85]">
-                  ERIS // ACCESS GATE
+                <div
+                  className="font-mono-tech text-[9px] font-bold tracking-[0.22em]"
+                  style={{ color: comp.accent }}
+                >
+                  {comp.enName} // ACCESS GATE
                 </div>
               </div>
 
-              <div className="relative flex flex-1 items-end justify-center overflow-hidden px-1 pt-2">
+              <div className="relative flex flex-1 items-end justify-center overflow-hidden px-2 pt-2">
                 <motion.img
-                  key={portraitSrc}
-                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                  key={spriteSrc}
+                  initial={{ opacity: 0, y: 10, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.22 }}
-                  src={portraitSrc}
-                  alt="Эрис"
-                  className="max-h-[290px] w-auto object-contain object-bottom drop-shadow-[0_14px_28px_rgba(0,0,0,0.85)]"
+                  transition={{ duration: 0.2 }}
+                  src={spriteSrc}
+                  alt={comp.name}
+                  className="max-h-[295px] w-auto object-contain object-bottom drop-shadow-[0_14px_28px_rgba(0,0,0,0.85)]"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0A0A10] to-transparent" />
               </div>
 
               <div className="relative z-10 border-t border-[#222234] bg-[#0B0B13]/95 p-3.5">
-                <div className="font-display text-[10px] font-extrabold tracking-wider text-[#FF2A5F]">
-                  ЭРИС
+                <div
+                  className="font-display text-[10px] font-extrabold tracking-wider"
+                  style={{ color: comp.accent }}
+                >
+                  {comp.name.toUpperCase()}
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-[#D8D8EC]">{erisTip}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#D8D8EC]">{tip}</p>
               </div>
             </div>
 
             {/* Right Interactive Column */}
             <div className="flex min-w-0 flex-1 flex-col p-6">
-              {/* Header */}
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#FF2A5F]">
+                  <div
+                    className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
+                    style={{ color: comp.accent }}
+                  >
                     ISOLATED CODEX_HOME // SAFE AUTH
                   </div>
                   <h2 className="mt-1 font-display text-lg font-extrabold text-white">
@@ -151,7 +163,6 @@ export const AddAccountModal: React.FC = () => {
                 </button>
               </div>
 
-              {/* Body */}
               {loginEvent ? (
                 <div className="mt-5 flex-1 rounded-xs border border-[#28283E] bg-[#0B0B12] p-4">
                   {loginEvent.state === 'success' ? (
@@ -180,7 +191,7 @@ export const AddAccountModal: React.FC = () => {
                     </div>
                   ) : loginEvent.state === 'error' ? (
                     <div className="flex flex-col gap-3">
-                      <div className="font-display text-sm font-bold text-[#FF5C85]">
+                      <div className="font-display text-sm font-bold text-[#FF6B91]">
                         Ошибка авторизации
                       </div>
                       <div className="max-h-28 overflow-auto rounded-xs bg-[#181118] p-2.5 font-mono-tech text-[11px] text-[#FF8CA8]">
@@ -188,7 +199,7 @@ export const AddAccountModal: React.FC = () => {
                       </div>
                       <button
                         onClick={() => clearLoginEvent()}
-                        className="self-start rounded-xs border border-[#303048] bg-[#1A1A28] px-3.5 py-2 text-xs font-semibold text-white hover:border-[#FF2A5F] cursor-pointer"
+                        className="self-start rounded-xs border border-[#303048] bg-[#1A1A28] px-3.5 py-2 text-xs font-semibold text-white hover:border-[#FF3B6B] cursor-pointer"
                       >
                         Попробовать снова
                       </button>
@@ -196,7 +207,7 @@ export const AddAccountModal: React.FC = () => {
                   ) : (
                     <div className="flex flex-col gap-3.5">
                       <div className="flex items-center gap-2.5">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#00E5FF]" />
+                        <Loader2 className="h-4 w-4 animate-spin text-[#38F2D6]" />
                         <span className="text-xs font-semibold text-white">
                           {loginEvent.message || 'Ожидаю завершения входа в браузере...'}
                         </span>
@@ -228,7 +239,8 @@ export const AddAccountModal: React.FC = () => {
                           <div className="flex flex-wrap gap-2">
                             <button
                               onClick={() => void handleIncognito(loginEvent.authUrl!)}
-                              className="clip-chamfer-sm flex flex-1 items-center justify-center gap-1.5 bg-[#FF2A5F] px-3.5 py-2 font-display text-[11px] font-bold text-white shadow-[0_0_16px_rgba(255,42,95,0.35)] transition hover:bg-[#ff4272] cursor-pointer"
+                              style={{ backgroundColor: comp.accent, color: comp.ctaText }}
+                              className="clip-chamfer-sm flex flex-1 items-center justify-center gap-1.5 px-3.5 py-2 font-display text-[11px] font-extrabold transition hover:brightness-110 cursor-pointer"
                             >
                               <Shield className="h-3.5 w-3.5" />
                               ОТКРЫТЬ В ИНКОГНИТО
@@ -254,7 +266,7 @@ export const AddAccountModal: React.FC = () => {
                       <div className="flex justify-end pt-1">
                         <button
                           onClick={() => void cancelLogin()}
-                          className="text-xs text-[#8E8EAA] hover:text-[#FF5C85] cursor-pointer"
+                          className="text-xs text-[#8E8EAA] hover:text-[#FF6B91] cursor-pointer"
                         >
                           Отменить авторизацию
                         </button>
@@ -267,10 +279,17 @@ export const AddAccountModal: React.FC = () => {
                   <button
                     onClick={() => void startLogin('oauth')}
                     onMouseEnter={() => sfx.playHover()}
-                    className="clip-chamfer-sm group flex items-center justify-between border border-[#FF2A5F]/50 bg-[#FF2A5F]/12 p-4 text-left transition hover:bg-[#FF2A5F]/20 cursor-pointer"
+                    style={{
+                      borderColor: `${comp.accent}66`,
+                      backgroundColor: `${comp.accent}14`,
+                    }}
+                    className="clip-chamfer-sm group flex items-center justify-between border p-4 text-left transition hover:brightness-115 cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#FF2A5F] text-white">
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center"
+                        style={{ backgroundColor: comp.accent, color: comp.ctaText }}
+                      >
                         <Globe className="h-5 w-5" />
                       </div>
                       <div>
@@ -290,9 +309,9 @@ export const AddAccountModal: React.FC = () => {
                   <button
                     onClick={() => void startLogin('device')}
                     onMouseEnter={() => sfx.playHover()}
-                    className="flex items-center gap-3.5 rounded-xs border border-[#28283E] bg-[#161623] p-3.5 text-left transition hover:border-[#00E5FF]/50 hover:bg-[#1A1A2A] cursor-pointer"
+                    className="flex items-center gap-3.5 rounded-xs border border-[#28283E] bg-[#161623] p-3.5 text-left transition hover:border-[#38F2D6]/50 hover:bg-[#1A1A2A] cursor-pointer"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xs bg-[#00E5FF]/15 text-[#00E5FF]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xs bg-[#38F2D6]/15 text-[#38F2D6]">
                       <KeyRound className="h-4 w-4" />
                     </div>
                     <div>

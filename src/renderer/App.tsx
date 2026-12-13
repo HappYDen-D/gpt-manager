@@ -2,17 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, Layers, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useManagerStore } from './store/useManagerStore';
+import { COMPANIONS } from './data/companions';
 import { TitleBar } from './components/TitleBar';
 import { ActiveSlotBanner } from './components/ActiveSlotBanner';
 import { AccountCard } from './components/AccountCard';
 import { FleetAnalytics } from './components/FleetAnalytics';
-import { ErisStage } from './components/ErisStage';
+import { CompanionStage } from './components/CompanionStage';
 import { AddAccountModal } from './components/AddAccountModal';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { SwitchCutIn } from './components/SwitchCutIn';
 import { ToastStack } from './components/ToastStack';
 import { sfx } from './utils/sound';
-import portraitLounge from './assets/eris/portrait_lounge.png';
 
 export const App: React.FC = () => {
   const {
@@ -38,6 +38,7 @@ export const App: React.FC = () => {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const comp = COMPANIONS[settings.companion];
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;
@@ -126,11 +127,16 @@ export const App: React.FC = () => {
     return list;
   }, [accounts, activeAccountId, searchQuery, sortBy]);
 
-  const prettyShortcut = (settings.globalShortcut || '')
-    .replace('CommandOrControl', 'Ctrl');
+  const prettyShortcut = (settings.globalShortcut || '').replace('CommandOrControl', 'Ctrl');
 
   return (
-    <div className="bg-tactical-grid flex h-screen w-screen flex-col overflow-hidden bg-[#09090D] text-[#F5F5FA]">
+    <div
+      className="flex h-screen w-screen flex-col overflow-hidden bg-[#09090D] text-[#F5F5FA]"
+      style={{
+        backgroundImage: `radial-gradient(circle at 84% 20%, ${comp.bgTint}, transparent 44%), radial-gradient(circle at 14% 88%, rgba(200, 255, 46, 0.06), transparent 42%), linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px)`,
+        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px',
+      }}
+    >
       <TitleBar />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -139,9 +145,8 @@ export const App: React.FC = () => {
           {/* Active Slot Banner */}
           <ActiveSlotBanner account={activeAccount} nowMs={nowMs} />
 
-          {/* Toolbar: Section Tabs + Search + Sort + Add Button */}
+          {/* Toolbar */}
           <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-            {/* Animated Tab Switcher */}
             <div className="flex items-center gap-1 rounded-xs border border-[#242436] bg-[#101018] p-1">
               {[
                 { id: 'slots' as const, label: 'ПУЛ СЛОТОВ', count: accounts.length, icon: Layers },
@@ -161,13 +166,20 @@ export const App: React.FC = () => {
                       <motion.span
                         layoutId="mainTabPill"
                         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                        className="absolute inset-0 rounded-xs bg-[#1E1E2E] ring-1 ring-[#FF2A5F]/50"
+                        className="absolute inset-0 rounded-xs bg-[#1E1E2E]"
+                        style={{ boxShadow: `inset 0 0 0 1px ${comp.accent}77` }}
                       />
                     )}
-                    <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-[#FF2A5F]' : ''}`} />
+                    <Icon
+                      className="relative z-10 h-3.5 w-3.5"
+                      style={active ? { color: comp.accent } : undefined}
+                    />
                     <span className="relative z-10">{t.label}</span>
                     {t.count != null && (
-                      <span className="relative z-10 font-mono-tech text-[10px] text-[#FF5C85]">
+                      <span
+                        className="relative z-10 font-mono-tech text-[10px]"
+                        style={{ color: comp.accent }}
+                      >
                         [{t.count}]
                       </span>
                     )}
@@ -179,7 +191,6 @@ export const App: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               {activeTab === 'slots' && (
                 <>
-                  {/* Search */}
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E8A]" />
                     <input
@@ -187,11 +198,10 @@ export const App: React.FC = () => {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Поиск (Ctrl+K)..."
-                      className="h-8 w-44 rounded-xs border border-[#252538] bg-[#12121B] pl-8 pr-2.5 text-xs text-white placeholder-[#666680] outline-none transition focus:w-52 focus:border-[#FF2A5F]"
+                      className="h-8 w-44 rounded-xs border border-[#252538] bg-[#12121B] pl-8 pr-2.5 text-xs text-white placeholder-[#666680] outline-none transition focus:w-52 focus:border-[#38F2D6]"
                     />
                   </div>
 
-                  {/* Sort */}
                   <div className="flex h-8 items-center gap-1 rounded-xs border border-[#252538] bg-[#12121B] px-2">
                     <SlidersHorizontal className="h-3 w-3 text-[#7A7A96]" />
                     <select
@@ -208,7 +218,6 @@ export const App: React.FC = () => {
                 </>
               )}
 
-              {/* Add Account Button */}
               <button
                 onClick={() => setAddModalOpen(true)}
                 onMouseEnter={() => {
@@ -245,11 +254,14 @@ export const App: React.FC = () => {
                 className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xs border border-dashed border-[#2A2A40] bg-[#101018]/60 p-8 text-center"
               >
                 <img
-                  src={portraitLounge}
-                  alt="Эрис ждёт слоты"
-                  className="h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)]"
+                  src={comp.sprites.welcome}
+                  alt={comp.name}
+                  className="h-40 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)]"
                 />
-                <div className="mt-2 font-mono-tech text-[11px] tracking-[0.2em] text-[#FF2A5F]">
+                <div
+                  className="mt-2 font-mono-tech text-[11px] tracking-[0.2em]"
+                  style={{ color: comp.accent }}
+                >
                   {accounts.length === 0 ? 'EMPTY SWITCHBOARD' : 'NO MATCHES'}
                 </div>
                 <div className="mt-1 font-display text-base font-bold text-white">
@@ -265,7 +277,8 @@ export const App: React.FC = () => {
                 {accounts.length === 0 && (
                   <button
                     onClick={() => setAddModalOpen(true)}
-                    className="clip-chamfer-sm mt-4 flex items-center gap-2 bg-[#FF2A5F] px-5 py-2.5 font-display text-xs font-extrabold text-white shadow-[0_0_24px_rgba(255,42,95,0.4)] transition hover:bg-[#ff4272] cursor-pointer"
+                    style={{ backgroundColor: comp.accent, color: comp.ctaText }}
+                    className="clip-chamfer-sm mt-4 flex items-center gap-2 px-5 py-2.5 font-display text-xs font-extrabold transition hover:brightness-110 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     ПОДКЛЮЧИТЬ АККАУНТ
@@ -294,8 +307,8 @@ export const App: React.FC = () => {
           </AnimatePresence>
         </main>
 
-        {/* Right Showcase Stage: ERIS */}
-        {!settings.compactMode && <ErisStage activeAccount={activeAccount} />}
+        {/* Right Showcase Stage: SEREN ⇄ MIRA */}
+        {!settings.compactMode && <CompanionStage activeAccount={activeAccount} />}
       </div>
 
       {/* Bottom Tactical Status Footer */}
@@ -315,12 +328,12 @@ export const App: React.FC = () => {
           {prettyShortcut && (
             <span>
               Авто-свитч:{' '}
-              <strong className={shortcutRegistered ? 'text-[#C8FF2E]' : 'text-[#FF5C85]'}>
+              <strong className={shortcutRegistered ? 'text-[#C8FF2E]' : 'text-[#FF6B91]'}>
                 {prettyShortcut}
               </strong>
             </span>
           )}
-          <span className="text-[#4F4F66]">v1.1.0</span>
+          <span className="text-[#4F4F66]">v2.0.0</span>
         </div>
       </footer>
 

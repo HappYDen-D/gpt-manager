@@ -18,6 +18,7 @@ const ACCENT_PALETTE = [
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  companion: 'seren',
   privacyMode: false,
   compactMode: false,
   autoRefreshMinutes: 15,

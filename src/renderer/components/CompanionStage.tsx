@@ -1,32 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
 import { Flame, Keyboard, Sparkles, Zap } from 'lucide-react';
-import type { AccountProfile, ErisMood } from '../../shared/types';
+import type { AccountProfile, CompanionId, CompanionMood } from '../../shared/types';
 import { useManagerStore } from '../store/useManagerStore';
-import { computeErisMood, ERIS_MOOD_META, getErisDialogue } from '../data/erisDialogues';
+import {
+  ALL_COMPANION_IMAGES,
+  COMPANIONS,
+  computeCompanionMood,
+  getCompanionDialogue,
+  getMoodHudMeta,
+} from '../data/companions';
 import { sfx } from '../utils/sound';
-
-import erisIdle from '../assets/eris/eris_idle.png';
-import erisHyped from '../assets/eris/eris_hyped.png';
-import erisTease from '../assets/eris/eris_tease.png';
-import erisBurned from '../assets/eris/eris_burned.png';
-import erisScanning from '../assets/eris/eris_scanning.png';
-import erisWelcome from '../assets/eris/eris_welcome.png';
-import erisFlirt from '../assets/eris/eris_flirt.png';
-import erisReadySwitch from '../assets/eris/eris_ready_switch.png';
-import cutinSwitch from '../assets/eris/cutin_switch.png';
-import cutinOverdrive from '../assets/eris/cutin_overdrive.png';
-
-const SPRITE_MAP: Record<ErisMood, string> = {
-  idle: erisIdle,
-  hyped: erisHyped,
-  tease: erisTease,
-  burned: erisBurned,
-  scanning: erisScanning,
-  welcome: erisWelcome,
-  flirt: erisFlirt,
-  ready_switch: erisReadySwitch,
-};
 
 const EQ_HEIGHTS = [38, 72, 54, 92, 60, 84, 42, 96, 68, 50, 78, 44];
 
@@ -39,24 +23,26 @@ interface SparkParticle {
   color: string;
 }
 
-interface ErisStageProps {
+interface CompanionStageProps {
   activeAccount: AccountProfile | null;
 }
 
-export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
+export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount }) => {
   const {
     initialized,
     accounts,
     isRefreshingAll,
     refreshingIds,
     justSwitchedUntil,
-    erisClickCount,
+    justChangedCompanionUntil,
+    companionClickCount,
     pokeStreak,
     hoveredIntent,
     switchingId,
     shortcutRegistered,
     settings,
-    pokeEris,
+    selectCompanion,
+    pokeCompanion,
     smartSwitch,
     setAddModalOpen,
     setHoveredIntent,
@@ -65,9 +51,11 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const [sparks, setSparks] = useState<SparkParticle[]>([]);
 
-  // Preload all 8 Eris poses + 2 Cut-In banners for zero-flicker instant reactions
+  const comp = COMPANIONS[settings.companion];
+
+  // Preload all sprites & Cut-Ins for both Seren and Mira for instant 0ms swaps
   useEffect(() => {
-    [...Object.values(SPRITE_MAP), cutinSwitch, cutinOverdrive].forEach((src) => {
+    ALL_COMPANION_IMAGES.forEach((src) => {
       const img = new Image();
       img.src = src;
     });
@@ -83,23 +71,36 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
 
   const isAnyRefreshing = isRefreshingAll || Object.keys(refreshingIds).length > 0;
   const justSwitched = justSwitchedUntil > Date.now();
+  const justChangedCompanion = justChangedCompanionUntil > Date.now();
 
   const ctx = useMemo(
     () => ({
+      companion: settings.companion,
       accounts,
       activeAccount,
       isRefreshing: isAnyRefreshing,
       justSwitched,
+      justChangedCompanion,
       privacyMode: settings.privacyMode,
       hoveredIntent,
       pokeStreak,
     }),
-    [accounts, activeAccount, isAnyRefreshing, justSwitched, settings.privacyMode, hoveredIntent, pokeStreak]
+    [
+      settings.companion,
+      accounts,
+      activeAccount,
+      isAnyRefreshing,
+      justSwitched,
+      justChangedCompanion,
+      settings.privacyMode,
+      hoveredIntent,
+      pokeStreak,
+    ]
   );
 
-  const mood: ErisMood = initialized ? computeErisMood(ctx) : 'idle';
-  const moodMeta = ERIS_MOOD_META[mood];
-  const dialogue = getErisDialogue(mood, ctx, erisClickCount);
+  const mood: CompanionMood = initialized ? computeCompanionMood(ctx) : 'idle';
+  const moodMeta = getMoodHudMeta(mood, settings.companion);
+  const dialogue = getCompanionDialogue(mood, ctx, companionClickCount);
 
   const readySlots = useMemo(
     () =>
@@ -125,9 +126,9 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
     const rect = stageRef.current.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    rawX.set(nx * -16);
-    rawY.set(ny * -9);
-    bgRawX.set(nx * 22);
+    rawX.set(nx * -15);
+    rawY.set(ny * -8);
+    bgRawX.set(nx * 20);
   };
 
   const handleMouseLeave = () => {
@@ -137,63 +138,112 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
   };
 
   const handlePoke = (e: React.MouseEvent<HTMLDivElement>) => {
-    pokeEris();
+    pokeCompanion();
     if (settings.reducedMotion || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const batch = Array.from({ length: 8 }, (_, i) => {
       const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-      const dist = 34 + Math.random() * 34;
+      const dist = 32 + Math.random() * 32;
       return {
         id: Date.now() + i + Math.random(),
         x,
         y,
         dx: Math.cos(angle) * dist,
         dy: Math.sin(angle) * dist,
-        color: i % 2 === 0 ? '#FF2A5F' : '#C8FF2E',
+        color: i % 2 === 0 ? comp.accent : comp.secondary,
       };
     });
     setSparks((prev) => [...prev.slice(-16), ...batch]);
     setTimeout(() => {
       const ids = new Set(batch.map((b) => b.id));
       setSparks((prev) => prev.filter((p) => !ids.has(p.id)));
-    }, 600);
+    }, 580);
   };
 
-  const prettyShortcut = (settings.globalShortcut || '')
-    .replace('CommandOrControl', 'Ctrl')
-    .replace(/\+/g, '+');
+  const prettyShortcut = (settings.globalShortcut || '').replace('CommandOrControl', 'Ctrl');
 
   return (
     <aside
       ref={stageRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="bg-hud-scanlines relative flex h-full w-[382px] shrink-0 flex-col justify-between overflow-hidden border-l border-[#222233] bg-[#0B0B12]"
+      className="bg-hud-scanlines relative flex h-full w-[386px] shrink-0 flex-col justify-between overflow-hidden border-l border-[#222233] bg-[#0B0B12]"
     >
-      {/* Dynamic Mood Aura */}
+      {/* Dynamic Character Aura */}
       <div
-        className="animate-aura pointer-events-none absolute -right-14 top-14 h-80 w-80 rounded-full blur-[95px] transition-colors duration-500"
-        style={{ backgroundColor: `${moodMeta.color}38` }}
+        className="animate-aura pointer-events-none absolute -right-14 top-16 h-80 w-80 rounded-full blur-[95px] transition-colors duration-500"
+        style={{ backgroundColor: `${moodMeta.color}36` }}
       />
-      <div className="pointer-events-none absolute -left-20 bottom-20 h-64 w-64 rounded-full bg-[#FF2A5F]/15 blur-[85px]" />
+      <div
+        className="pointer-events-none absolute -left-20 bottom-20 h-64 w-64 rounded-full blur-[85px] transition-colors duration-500"
+        style={{ backgroundColor: comp.bgTint }}
+      />
 
       {/* Giant kinetic typography backdrop */}
       <motion.div
         style={{ x: bgX }}
-        className="pointer-events-none absolute inset-x-0 top-12 select-none overflow-hidden px-4"
+        className="pointer-events-none absolute inset-x-0 top-14 select-none overflow-hidden px-4"
       >
-        <div className="font-display text-[72px] font-black leading-[0.84] tracking-tighter text-white/[0.045]">
-          ERIS
+        <div className="font-display text-[68px] font-black leading-[0.84] tracking-tighter text-white/[0.045]">
+          {comp.enName}
         </div>
-        <div className="mt-1 font-display text-[38px] font-black leading-[0.9] tracking-tighter text-[#FF2A5F]/[0.075]">
-          0xFF // 09
+        <div
+          className="mt-1 font-display text-[26px] font-black leading-[0.95] tracking-tight transition-colors duration-500"
+          style={{ color: `${comp.accent}18` }}
+        >
+          {comp.code}
         </div>
       </motion.div>
 
-      {/* Top HUD Header + Live Mood Equalizer */}
-      <div className="relative z-20 flex items-center justify-between px-5 pt-3.5">
+      {/* Top Bar: Companion Switcher (SEREN ⇄ MIRA) + Mood Equalizer */}
+      <div className="relative z-20 flex items-center justify-between gap-2 px-4 pt-3.5">
+        {/* Dual Companion Selector Pill */}
+        <div className="flex items-center gap-1 rounded-xs border border-[#26263A] bg-[#10101A]/95 p-0.5 backdrop-blur-sm">
+          {(['seren', 'mira'] as CompanionId[]).map((cid) => {
+            const c = COMPANIONS[cid];
+            const active = settings.companion === cid;
+            return (
+              <button
+                key={cid}
+                onClick={() => void selectCompanion(cid)}
+                onMouseEnter={() => sfx.playHover()}
+                className={`relative flex items-center gap-1.5 rounded-xs px-2.5 py-1 font-display text-[10px] font-extrabold tracking-wider transition cursor-pointer ${
+                  active ? 'text-white' : 'text-[#7E7E9C] hover:text-[#D5D5EC]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="companionPill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                    className="absolute inset-0 rounded-xs"
+                    style={{
+                      backgroundColor: `${c.accent}22`,
+                      boxShadow: `inset 0 0 0 1px ${c.accent}88`,
+                    }}
+                  />
+                )}
+                <span
+                  className="relative z-10 h-4 w-4 overflow-hidden rounded-full ring-1"
+                  style={{
+                    backgroundColor: '#13131E',
+                    ['--tw-ring-color' as string]: active ? c.accent : '#34344C',
+                  }}
+                >
+                  <img
+                    src={c.sprites.idle}
+                    alt={c.name}
+                    className="h-full w-full scale-[2.2] object-cover object-[50%_18%]"
+                  />
+                </span>
+                <span className="relative z-10">{c.enName}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Status dot + Reactive Equalizer */}
         <div className="flex items-center gap-2">
           <span
             className="h-2 w-2 rounded-full transition-colors duration-300"
@@ -202,40 +252,35 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
               boxShadow: `0 0 10px ${moodMeta.color}`,
             }}
           />
-          <span className="font-mono-tech text-[10px] font-bold tracking-[0.18em] text-[#C4C4DE]">
-            {moodMeta.tag}
-          </span>
-        </div>
-
-        {/* Live Reactive Equalizer */}
-        <div className="flex h-4 items-end gap-[2px]" title="Активность свитчборда">
-          {EQ_HEIGHTS.map((h, i) => (
-            <span
-              key={i}
-              className={settings.reducedMotion ? 'w-[2px] rounded-xs' : 'animate-eq-bar w-[2px] rounded-xs'}
-              style={{
-                height: `${Math.max(25, h)}%`,
-                backgroundColor: i % 3 === 0 ? '#FF2A5F' : moodMeta.color,
-                opacity: 0.72,
-                animationDelay: `${i * 0.09}s`,
-                ['--eq-dur' as string]: `${(moodMeta.eqSpeed * (0.85 + (i % 4) * 0.14)).toFixed(2)}s`,
-              }}
-            />
-          ))}
+          <div className="flex h-4 items-end gap-[2px]" title={moodMeta.tag}>
+            {EQ_HEIGHTS.map((h, i) => (
+              <span
+                key={i}
+                className={settings.reducedMotion ? 'w-[2px] rounded-xs' : 'animate-eq-bar w-[2px] rounded-xs'}
+                style={{
+                  height: `${Math.max(25, h)}%`,
+                  backgroundColor: i % 3 === 0 ? comp.accent : moodMeta.color,
+                  opacity: 0.78,
+                  animationDelay: `${i * 0.09}s`,
+                  ['--eq-dur' as string]: `${(moodMeta.eqSpeed * (0.85 + (i % 4) * 0.14)).toFixed(2)}s`,
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Center: Interactive Living Character Canvas */}
+      {/* Center: Living Character Canvas */}
       <div
         onClick={handlePoke}
-        title="Кликни по Эрис"
-        className="relative z-10 flex flex-1 cursor-pointer items-end justify-center overflow-hidden px-0"
+        title={`Кликни по ${comp.name}`}
+        className="relative z-10 flex flex-1 cursor-pointer items-end justify-center overflow-hidden px-1"
       >
-        {/* Dramatic crimson/mood spotlight behind Eris silhouette */}
+        {/* Subtle skewed frame behind character */}
         <div
-          className="pointer-events-none absolute bottom-6 left-1/2 h-[78%] w-[86%] -translate-x-1/2 -skew-x-6 border border-white/[0.08] bg-gradient-to-b from-white/[0.04] via-transparent to-transparent transition-colors duration-500"
+          className="pointer-events-none absolute bottom-6 left-1/2 h-[76%] w-[84%] -translate-x-1/2 -skew-x-6 border border-white/[0.07] bg-gradient-to-b from-white/[0.03] via-transparent to-transparent transition-colors duration-500"
           style={{
-            boxShadow: `inset 0 1px 0 ${moodMeta.color}66, 0 0 50px ${moodMeta.color}18`,
+            boxShadow: `inset 0 1px 0 ${comp.accent}55, 0 0 48px ${comp.accent}14`,
           }}
         />
 
@@ -251,38 +296,38 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
           />
         ))}
 
-        {/* Character Sprite with instant crossfade + breathing motion */}
+        {/* Character Sprite with instant crossfade + living breath */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={mood}
+            key={`${settings.companion}-${mood}`}
             style={{ x: charX, y: charY }}
             initial={{ opacity: 0, y: 10, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.99 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
             whileTap={{ scale: 0.978, y: 3 }}
-            className="relative flex h-full w-full items-end justify-center pt-1"
+            className="relative flex h-full w-full items-end justify-center pt-2"
           >
             <img
-              src={SPRITE_MAP[mood]}
-              alt="Эрис — оператор GPT Manager"
+              src={comp.sprites[mood]}
+              alt={`${comp.name} — оператор GPT Manager`}
               draggable={false}
-              className={`h-[103%] max-h-[560px] w-auto select-none object-contain object-bottom drop-shadow-[0_18px_40px_rgba(0,0,0,0.88)] ${
+              className={`h-[100%] max-h-[545px] w-auto select-none object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.85)] ${
                 settings.reducedMotion ? '' : 'animate-eris-breath'
               }`}
             />
           </motion.div>
         </AnimatePresence>
 
-        {/* Subtle bottom blend into HUD deck */}
+        {/* Bottom blend */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#0B0B12] via-[#0B0B12]/45 to-transparent" />
       </div>
 
       {/* Bottom HUD Deck: Dialogue Bubble + Telemetry + Big Switch CTA */}
       <div className="relative z-20 flex flex-col gap-2.5 px-4 pb-3.5">
-        {/* Dialogue Box with dynamic left mood edge */}
+        {/* Dialogue Box */}
         <motion.div
-          key={dialogue}
+          key={`${settings.companion}-${dialogue}`}
           initial={{ opacity: 0.65, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.15 }}
@@ -294,11 +339,17 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
             style={{ backgroundColor: moodMeta.color }}
           />
           <div className="mb-1 flex items-center justify-between pl-1">
-            <span className="font-display text-[11px] font-extrabold tracking-wider text-[#FF2A5F]">
-              ЭРИС
-            </span>
-            <span className="font-mono-tech text-[9px] text-[#6B6B87]">
-              {hoveredIntent ? 'live-реакция' : 'клик для реплики'}
+            <div className="flex items-center gap-2">
+              <span
+                className="font-display text-[11px] font-extrabold tracking-wider transition-colors"
+                style={{ color: comp.accent }}
+              >
+                {comp.name.toUpperCase()}
+              </span>
+              <span className="font-mono-tech text-[9px] text-[#6E6E8A]">{moodMeta.tag}</span>
+            </div>
+            <span className="font-mono-tech text-[9px] text-[#666682]">
+              {hoveredIntent ? 'live' : 'клик'}
             </span>
           </div>
           <p className="min-h-[34px] pl-1 text-xs leading-relaxed text-[#E9E9F5]">{dialogue}</p>
@@ -337,14 +388,19 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
               }}
               onMouseLeave={() => setHoveredIntent(null)}
               disabled={switchingId !== null}
-              className="clip-chamfer-sm group relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden bg-[#FF2A5F] font-display text-xs font-extrabold tracking-wider text-white shadow-[0_0_28px_rgba(255,42,95,0.42)] transition hover:bg-[#ff4070] active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+              style={{
+                backgroundColor: comp.accent,
+                color: comp.ctaText,
+                boxShadow: `0 0 26px ${comp.accent}55`,
+              }}
+              className="clip-chamfer-sm group relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden font-display text-xs font-extrabold tracking-wider transition hover:brightness-110 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
             >
-              <Zap className="h-4 w-4 fill-white transition-transform group-hover:rotate-12" />
+              <Zap className="h-4 w-4 fill-current transition-transform group-hover:rotate-12" />
               <span>{switchingId ? 'ПЕРЕКЛЮЧАЮ...' : 'КИНУТЬ ЛУЧШИЙ СЛОТ'}</span>
             </button>
             {prettyShortcut && (
               <div className="flex items-center justify-center gap-1.5 font-mono-tech text-[9px] text-[#787894]">
-                <Keyboard className="h-2.5 w-2.5 text-[#FF5C85]" />
+                <Keyboard className="h-2.5 w-2.5" style={{ color: comp.accent }} />
                 <span>Глобальный хоткей:</span>
                 <span className="rounded-xs border border-[#28283C] bg-[#141420] px-1.5 py-0.2 text-[#D5D5EC]">
                   {prettyShortcut}
@@ -361,7 +417,12 @@ export const ErisStage: React.FC<ErisStageProps> = ({ activeAccount }) => {
               setHoveredIntent({ kind: 'add_btn' });
             }}
             onMouseLeave={() => setHoveredIntent(null)}
-            className="clip-chamfer-sm flex h-11 w-full items-center justify-center gap-2 bg-[#C8FF2E] font-display text-xs font-extrabold tracking-wider text-[#09090D] shadow-[0_0_24px_rgba(200,255,46,0.3)] transition hover:bg-[#d7ff61] active:scale-[0.985] cursor-pointer"
+            style={{
+              backgroundColor: comp.accent,
+              color: comp.ctaText,
+              boxShadow: `0 0 24px ${comp.accent}44`,
+            }}
+            className="clip-chamfer-sm flex h-11 w-full items-center justify-center gap-2 font-display text-xs font-extrabold tracking-wider transition hover:brightness-110 active:scale-[0.985] cursor-pointer"
           >
             {accounts.length === 0 ? (
               <>

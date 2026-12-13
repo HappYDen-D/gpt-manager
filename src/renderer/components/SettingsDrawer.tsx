@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Keyboard, ShieldCheck, Volume2, X } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
 import { sfx } from '../utils/sound';
-import portraitAllure from '../assets/eris/portrait_allure.png';
+import { COMPANIONS } from '../data/companions';
+import type { CompanionId } from '../../shared/types';
 
 const SHORTCUT_PRESETS = [
   { label: 'Ctrl+Alt+S', value: 'CommandOrControl+Alt+S' },
@@ -13,9 +14,17 @@ const SHORTCUT_PRESETS = [
 ];
 
 export const SettingsDrawer: React.FC = () => {
-  const { settingsOpen, settings, shortcutRegistered, setSettingsOpen, updateSettings, pushToast } =
-    useManagerStore();
+  const {
+    settingsOpen,
+    settings,
+    shortcutRegistered,
+    setSettingsOpen,
+    selectCompanion,
+    updateSettings,
+    pushToast,
+  } = useManagerStore();
   const [codexPathDraft, setCodexPathDraft] = useState(settings.codexHomeOverride);
+  const comp = COMPANIONS[settings.companion];
 
   const saveCodexPath = async () => {
     sfx.playClick();
@@ -44,8 +53,11 @@ export const SettingsDrawer: React.FC = () => {
             <div className="flex flex-col gap-4 overflow-y-auto pr-1">
               <div className="flex items-center justify-between border-b border-[#222234] pb-3.5">
                 <div>
-                  <div className="font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#FF2A5F]">
-                    SYSTEM CONFIG // v1.1
+                  <div
+                    className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
+                    style={{ color: comp.accent }}
+                  >
+                    SYSTEM CONFIG // v2.0
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>
@@ -55,6 +67,43 @@ export const SettingsDrawer: React.FC = () => {
                 >
                   <X className="h-4 w-4" />
                 </button>
+              </div>
+
+              {/* Companion Picker */}
+              <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
+                <div className="text-xs font-semibold text-white">Напарница пульта</div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  {(['seren', 'mira'] as CompanionId[]).map((cid) => {
+                    const c = COMPANIONS[cid];
+                    const active = settings.companion === cid;
+                    return (
+                      <button
+                        key={cid}
+                        onClick={() => void selectCompanion(cid)}
+                        style={
+                          active
+                            ? { borderColor: c.accent, backgroundColor: `${c.accent}18` }
+                            : undefined
+                        }
+                        className={`flex items-center gap-2.5 rounded-xs border p-2 text-left transition cursor-pointer ${
+                          active ? '' : 'border-[#2A2A3F] bg-[#0E0E16] hover:border-[#3E3E58]'
+                        }`}
+                      >
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xs bg-[#0A0A10]">
+                          <img
+                            src={c.sprites.idle}
+                            alt={c.name}
+                            className="h-full w-full scale-[1.8] object-cover object-[50%_18%]"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-display text-xs font-bold text-white">{c.name}</div>
+                          <div className="truncate text-[10px] text-[#8E8EAA]">{c.role}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Sound & Immersion */}
@@ -231,13 +280,13 @@ export const SettingsDrawer: React.FC = () => {
               </div>
             </div>
 
-            {/* Security footer with adult Eris portrait */}
+            {/* Security footer with active companion stealth portrait */}
             <div className="mt-4 flex items-center gap-3 rounded-xs border border-[#C8FF2E]/25 bg-[#C8FF2E]/5 p-2.5 text-[11px] text-[#B8C49A]">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xs border border-[#C8FF2E]/40 bg-[#0D0D15]">
                 <img
-                  src={portraitAllure}
+                  src={comp.sprites.stealth}
                   alt="DPAPI Vault"
-                  className="h-full w-full object-cover object-top"
+                  className="h-full w-full scale-[1.7] object-cover object-[50%_18%]"
                 />
               </div>
               <div className="flex flex-col gap-0.5">

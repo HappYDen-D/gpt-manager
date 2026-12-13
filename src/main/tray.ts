@@ -41,7 +41,7 @@ export class TrayController {
   init(): void {
     if (this.tray) return;
     this.tray = new Tray(this.resolveIcon());
-    this.tray.setToolTip('GPT Manager // ERIS Switchboard');
+    this.tray.setToolTip('GPT Manager // Switchboard');
     this.tray.on('click', () => this.callbacks.onShowWindow());
     this.update([], null, false);
   }
@@ -68,7 +68,7 @@ export class TrayController {
     const active = accounts.find((a) => a.id === activeId);
     const tip = active
       ? `GPT Manager — ${active.label} (${fmtQuota(active)})`
-      : 'GPT Manager // ERIS Switchboard';
+      : 'GPT Manager // Switchboard';
     this.tray.setToolTip(tip);
 
     const accountItems: Electron.MenuItemConstructorOptions[] =
@@ -81,7 +81,7 @@ export class TrayController {
         : [{ label: 'Нет добавленных аккаунтов', enabled: false }];
 
     const menu = Menu.buildFromTemplate([
-      { label: '⚡ ERIS Switchboard', enabled: false },
+      { label: '⚡ GPT Manager Switchboard', enabled: false },
       { type: 'separator' },
       ...accountItems,
       { type: 'separator' },

@@ -249,9 +249,10 @@ async function performSwitchAccount(
     );
 
     if (fromGlobalHotkey && vault.getSettings().notifyOnGlobalSwitch && Notification.isSupported()) {
+      const compName = vault.getSettings().companion === 'mira' ? 'Мира' : 'Серен';
       new Notification({
-        title: `Эрис переключила Codex → ${updated?.label ?? account.label}`,
-        body: `Свежий слот готов (${quotaText})`,
+        title: `${compName} переключила Codex → ${updated?.label ?? account.label}`,
+        body: `Слот активен (${quotaText})`,
         icon: resolveIconPath(),
       }).show();
     }
@@ -281,8 +282,9 @@ async function performSmartSwitch(fromGlobalHotkey = false): Promise<SwitchResul
   const best = pickBestAccount(accounts, activeId);
   if (!best) {
     if (fromGlobalHotkey && vault.getSettings().notifyOnGlobalSwitch && Notification.isSupported()) {
+      const compName = vault.getSettings().companion === 'mira' ? 'Мира' : 'Серен';
       new Notification({
-        title: 'Эрис: свободных слотов нет!',
+        title: `${compName}: свободных слотов нет`,
         body: 'Все аккаунты либо выжжены, либо требуют перелогина.',
         icon: resolveIconPath(),
       }).show();

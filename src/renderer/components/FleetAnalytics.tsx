@@ -12,14 +12,15 @@ import {
 } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
 import { formatResetClock, formatResetCountdown, getQuotaColor } from '../utils/format';
-import portraitLounge from '../assets/eris/portrait_lounge.png';
+import { COMPANIONS } from '../data/companions';
 
 interface FleetAnalyticsProps {
   nowMs: number;
 }
 
 export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
-  const { accounts, activityLog, clearActivityLog } = useManagerStore();
+  const { accounts, activityLog, settings, clearActivityLog } = useManagerStore();
+  const comp = COMPANIONS[settings.companion];
 
   const stats = useMemo(() => {
     const total = accounts.length;
@@ -173,13 +174,13 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
         {activityLog.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <img
-              src={portraitLounge}
-              alt="Эрис в режиме ожидания"
-              className="h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.7)]"
+              src={comp.sprites.idle}
+              alt={comp.name}
+              className="h-40 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.7)]"
             />
             <div className="mt-2 font-display text-sm font-bold text-white">Пока тишина на линии</div>
             <p className="mt-1 max-w-xs text-xs text-[#8E8EAA]">
-              Как только начнёшь переключать слоты или обновлять квоты — Эрис запишет сюда всю историю.
+              Как только начнёшь переключать слоты или обновлять квоты — {comp.name} запишет сюда историю.
             </p>
           </div>
         ) : (

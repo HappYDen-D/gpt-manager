@@ -2,20 +2,23 @@ export type PlanType = 'free' | 'plus' | 'pro' | 'team' | 'enterprise' | 'unknow
 
 export type AccountStatus = 'ok' | 'limited' | 'relogin' | 'error' | 'unknown';
 
-export type ErisMood =
+export type CompanionId = 'seren' | 'mira';
+
+export type CompanionMood =
   | 'idle'
   | 'hyped'
+  | 'ready_switch'
+  | 'scanning'
   | 'tease'
   | 'burned'
-  | 'scanning'
+  | 'stealth'
   | 'welcome'
-  | 'flirt'
-  | 'ready_switch';
+  | 'warning';
 
 export interface QuotaWindow {
   /** 0..100 — сколько процентов ИСПОЛЬЗОВАНО */
   usedPercent: number;
-  /** 0..100 — сколько процентов ОСТАЛОСЬ (удобнее глазу) */
+  /** 0..100 — сколько процентов ОСТАЛОСЬ */
   remainingPercent: number;
   /** Длительность окна в минутах (300 = 5h, 10080 = 7d) */
   windowDurationMins: number;
@@ -76,6 +79,7 @@ export interface ActivityLogEntry {
 }
 
 export interface AppSettings {
+  companion: CompanionId;
   privacyMode: boolean;
   compactMode: boolean;
   autoRefreshMinutes: number; // 0 = выкл

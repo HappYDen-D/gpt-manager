@@ -4,9 +4,10 @@ import type {
   ActivityLogEntry,
   AppSettings,
   AppStateSnapshot,
+  CompanionId,
   LoginSessionEvent,
 } from '../../shared/types';
-import type { HoveredIntent } from '../data/erisDialogues';
+import type { HoveredIntent } from '../data/companions';
 import { sfx } from '../utils/sound';
 
 export interface ToastMessage {
@@ -18,6 +19,7 @@ export interface ToastMessage {
 
 export interface SwitchCutInPayload {
   id: number;
+  companion: CompanionId;
   label: string;
   email: string;
   remainingPrimary: number | null;
@@ -47,10 +49,11 @@ interface ManagerStore {
   loginEvent: LoginSessionEvent | null;
 
   hoveredIntent: HoveredIntent;
-  erisClickCount: number;
+  companionClickCount: number;
   pokeStreak: number;
   lastPokeAt: number;
   justSwitchedUntil: number;
+  justChangedCompanionUntil: number;
   cutIn: SwitchCutInPayload | null;
   toasts: ToastMessage[];
 
@@ -62,7 +65,8 @@ interface ManagerStore {
   setAddModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setHoveredIntent: (intent: HoveredIntent) => void;
-  pokeEris: () => void;
+  selectCompanion: (id: CompanionId) => Promise<void>;
+  pokeCompanion: () => void;
   pushToast: (kind: ToastMessage['kind'], title: string, detail?: string) => void;
   dismissToast: (id: string) => void;
 
@@ -85,6 +89,7 @@ interface ManagerStore {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
+  companion: 'seren',
   privacyMode: false,
   compactMode: false,
   autoRefreshMinutes: 15,
@@ -101,6 +106,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 let cutInSeq = 1;
 let pokeResetTimer: ReturnType<typeof setTimeout> | null = null;
+let companionChangeTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useManagerStore = create<ManagerStore>((set, get) => ({
   initialized: false,
@@ -125,15 +131,21 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   loginEvent: null,
 
   hoveredIntent: null,
-  erisClickCount: 0,
+  companionClickCount: 0,
   pokeStreak: 0,
   lastPokeAt: 0,
   justSwitchedUntil: 0,
+  justChangedCompanionUntil: 0,
   cutIn: null,
   toasts: [],
 
   applySnapshot: (snap) => {
-    sfx.configure(snap.settings.soundEnabled ?? true, snap.settings.soundVolume ?? 0.45);
+    const merged: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      ...snap.settings,
+      companion: snap.settings?.companion === 'mira' ? 'mira' : 'seren',
+    };
+    sfx.configure(merged.soundEnabled, merged.soundVolume);
     set({
       initialized: true,
       accounts: snap.accounts,
@@ -142,7 +154,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       daemonRunning: snap.daemonRunning,
       shortcutRegistered: Boolean(snap.shortcutRegistered),
       activityLog: Array.isArray(snap.activityLog) ? snap.activityLog : [],
-      settings: { ...DEFAULT_SETTINGS, ...snap.settings },
+      settings: merged,
     });
   },
 
@@ -200,15 +212,35 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   },
   setHoveredIntent: (hoveredIntent) => set({ hoveredIntent }),
 
-  pokeEris: () => {
+  selectCompanion: async (id) => {
+    if (get().settings.companion === id) return;
+    sfx.playPoke();
+    const until = Date.now() + 4200;
+    set((s) => ({
+      settings: { ...s.settings, companion: id },
+      pokeStreak: 0,
+      justChangedCompanionUntil: until,
+      companionClickCount: s.companionClickCount + 1,
+    }));
+    if (companionChangeTimer) clearTimeout(companionChangeTimer);
+    companionChangeTimer = setTimeout(() => {
+      if (Date.now() >= get().justChangedCompanionUntil) {
+        set({ justChangedCompanionUntil: 0 });
+      }
+    }, 4300);
+    await get().updateSettings({ companion: id });
+  },
+
+  pokeCompanion: () => {
     sfx.playPoke();
     const now = Date.now();
     const prev = get();
     const nextStreak = now - prev.lastPokeAt < 3500 ? prev.pokeStreak + 1 : 1;
     set({
-      erisClickCount: prev.erisClickCount + 1,
+      companionClickCount: prev.companionClickCount + 1,
       pokeStreak: nextStreak,
       lastPokeAt: now,
+      justChangedCompanionUntil: 0,
     });
     if (pokeResetTimer) clearTimeout(pokeResetTimer);
     pokeResetTimer = setTimeout(() => {
@@ -259,15 +291,18 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
         sfx.playSwitch(false);
         const now = Date.now();
         const cid = ++cutInSeq;
+        const comp = get().settings.companion;
         set({
           activeAccountId: res.activeAccountId,
           justSwitchedUntil: now + 5500,
-          erisClickCount: get().erisClickCount + 1,
+          justChangedCompanionUntil: 0,
+          companionClickCount: get().companionClickCount + 1,
           hoveredIntent: null,
           cutIn: get().settings.reducedMotion
             ? null
             : {
                 id: cid,
+                companion: comp,
                 label: res.account.label,
                 email: res.account.email,
                 remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,
@@ -307,15 +342,18 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
         sfx.playSwitch(true);
         const now = Date.now();
         const cid = ++cutInSeq;
+        const comp = get().settings.companion;
         set({
           activeAccountId: res.activeAccountId,
           justSwitchedUntil: now + 5500,
-          erisClickCount: get().erisClickCount + 1,
+          justChangedCompanionUntil: 0,
+          companionClickCount: get().companionClickCount + 1,
           hoveredIntent: null,
           cutIn: get().settings.reducedMotion
             ? null
             : {
                 id: cid,
+                companion: comp,
                 label: res.account.label,
                 email: res.account.email,
                 remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,

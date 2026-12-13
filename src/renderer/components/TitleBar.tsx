@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
+import { COMPANIONS } from '../data/companions';
 import { sfx } from '../utils/sound';
 
 export const TitleBar: React.FC = () => {
@@ -29,19 +30,30 @@ export const TitleBar: React.FC = () => {
     setHoveredIntent,
   } = useManagerStore();
 
+  const comp = COMPANIONS[settings.companion];
+
   return (
     <header className="drag-region relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#222232] bg-[#0B0B11]/95 px-4 backdrop-blur-md">
       {/* Left: Brand */}
       <div className="flex items-center gap-3">
-        <div className="relative flex h-7 w-7 items-center justify-center bg-[#FF2A5F] clip-chamfer-sm shadow-[0_0_16px_rgba(255,42,95,0.45)]">
+        <div
+          className="relative flex h-7 w-7 items-center justify-center clip-chamfer-sm transition-colors duration-300"
+          style={{
+            backgroundColor: comp.accent,
+            boxShadow: `0 0 16px ${comp.accent}77`,
+          }}
+        >
           <Zap className="h-4 w-4 fill-[#09090D] text-[#09090D]" />
         </div>
         <div className="flex items-baseline gap-2">
           <span className="font-display text-xs font-extrabold tracking-wider text-white">
             GPT MANAGER
           </span>
-          <span className="font-mono-tech text-[10px] font-semibold tracking-widest text-[#FF2A5F]">
-            // ERIS SWITCHBOARD
+          <span
+            className="font-mono-tech text-[10px] font-semibold tracking-widest transition-colors duration-300"
+            style={{ color: comp.accent }}
+          >
+            // {comp.enName} SWITCHBOARD
           </span>
         </div>
 
@@ -49,7 +61,7 @@ export const TitleBar: React.FC = () => {
         <div className="ml-2 hidden items-center gap-1.5 rounded-sm border border-[#252536] bg-[#12121A] px-2 py-0.5 sm:flex">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              codexCliVersion ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]' : 'bg-[#FF2A5F]'
+              codexCliVersion ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]' : 'bg-[#FF3B6B]'
             }`}
           />
           <span className="font-mono-tech text-[10px] text-[#9A9AB5]">
@@ -107,9 +119,14 @@ export const TitleBar: React.FC = () => {
           }}
           onMouseLeave={() => setHoveredIntent(null)}
           title={settings.privacyMode ? 'Показать почты' : 'Скрыть почты (Privacy Mode)'}
+          style={
+            settings.privacyMode
+              ? { borderColor: `${comp.accent}BB`, backgroundColor: `${comp.accent}22`, color: comp.accent }
+              : undefined
+          }
           className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
             settings.privacyMode
-              ? 'border-[#FF2A5F]/70 bg-[#FF2A5F]/15 text-[#FF2A5F]'
+              ? ''
               : 'border-[#252536] bg-[#14141F] text-[#9A9AB5] hover:text-white'
           }`}
         >
@@ -121,10 +138,15 @@ export const TitleBar: React.FC = () => {
             sfx.playClick();
             void updateSettings({ compactMode: !settings.compactMode });
           }}
-          title={settings.compactMode ? 'Показать сцену Эрис' : 'Компактный режим (скрыть сцену Эрис)'}
+          title={settings.compactMode ? 'Показать напарницу' : 'Компактный режим'}
+          style={
+            !settings.compactMode
+              ? { borderColor: `${comp.accent}77`, backgroundColor: `${comp.accent}18`, color: comp.accent }
+              : undefined
+          }
           className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
             !settings.compactMode
-              ? 'border-[#FF2A5F]/50 bg-[#FF2A5F]/10 text-[#FF5C85]'
+              ? ''
               : 'border-[#252536] bg-[#14141F] text-[#9A9AB5] hover:text-white'
           }`}
         >
@@ -157,7 +179,7 @@ export const TitleBar: React.FC = () => {
         </button>
         <button
           onClick={() => void window.gptManager.windowClose()}
-          className="flex h-7 w-8 items-center justify-center text-[#9A9AB5] transition hover:bg-[#FF2A5F] hover:text-white cursor-pointer"
+          className="flex h-7 w-8 items-center justify-center text-[#9A9AB5] transition hover:bg-[#FF3B6B] hover:text-white cursor-pointer"
           aria-label="Закрыть"
         >
           <X className="h-4 w-4" />

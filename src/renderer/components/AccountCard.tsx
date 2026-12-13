@@ -21,7 +21,7 @@ import {
 } from '../utils/format';
 import { sfx } from '../utils/sound';
 import { QuotaBar } from './QuotaBar';
-import portraitWarning from '../assets/eris/portrait_warning.png';
+import { COMPANIONS } from '../data/companions';
 
 const SLOT_COLORS = ['#FF2A5F', '#C8FF2E', '#00E5FF', '#FFB800', '#FF5E3A', '#A855F7'];
 
@@ -61,6 +61,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const isRefreshing = Boolean(refreshingIds[account.id]);
   const isSwitching = switchingId === account.id;
   const badge = getPlanBadgeStyle(account.planType);
+  const comp = COMPANIONS[settings.companion];
 
   const pRem = account.quota?.primary?.remainingPercent;
   const sRem = account.quota?.secondary?.remainingPercent;
@@ -324,11 +325,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             className="relative z-10 mt-3 flex items-center justify-between gap-2 rounded-xs border border-[#FF2A5F]/60 bg-[#1B1018] px-2.5 py-1.5"
           >
             <div className="flex items-center gap-2.5">
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-[#FF2A5F]/50 bg-[#0F0A12]">
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-[#FF3B6B]/50 bg-[#0F0A12]">
                 <img
-                  src={portraitWarning}
-                  alt="Эрис предупреждает"
-                  className="h-full w-full object-cover object-top"
+                  src={comp.sprites.warning}
+                  alt={comp.name}
+                  className="h-full w-full scale-[1.55] object-cover object-[50%_15%]"
                 />
               </div>
               <span className="text-[11px] font-medium text-[#FFD5E0]">
