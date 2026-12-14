@@ -85,9 +85,10 @@ export function extractIdentityFromAuth(raw: RawCodexAuthFile): ParsedAuthIdenti
   const planType = normalizePlanType(idAuth.chatgpt_plan_type ?? accessAuth.chatgpt_plan_type);
 
   const subscriptionUntil =
-    typeof idAuth.chatgpt_subscription_active_until === 'string'
-      ? idAuth.chatgpt_subscription_active_until
-      : null;
+    (typeof idAuth.chatgpt_subscription_active_until === 'string' && idAuth.chatgpt_subscription_active_until) ||
+    (typeof accessAuth.chatgpt_subscription_active_until === 'string' &&
+      accessAuth.chatgpt_subscription_active_until) ||
+    null;
 
   const accessTokenExp = typeof accessPayload?.exp === 'number' ? accessPayload.exp : null;
 

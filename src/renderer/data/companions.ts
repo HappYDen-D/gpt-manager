@@ -1,5 +1,9 @@
 import type { AccountProfile, CompanionId, CompanionMood } from '../../shared/types';
-import { formatResetCountdown, getResetCreditsCount } from '../utils/format';
+import {
+  formatResetCountdown,
+  getResetCreditsCount,
+  getSubscriptionBadgeInfo,
+} from '../utils/format';
 
 import serenIdle from '../assets/companions/seren_idle.png';
 import serenHyped from '../assets/companions/seren_hyped.png';
@@ -273,10 +277,16 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
       const s = a.quota?.secondary?.remainingPercent;
       const reset = formatResetCountdown(a.quota?.primary?.resetsAt);
       const resetCount = getResetCreditsCount(a.quota);
+      const subInfo = getSubscriptionBadgeInfo(a.subscriptionUntil, a.planType, resetCount);
       if (a.status === 'relogin') {
         return isSeren
           ? `У «${a.label}» закончилась сессия. Обнови логин — и он вернётся.`
           : `«${a.label}» разлогинился, токен протух. Перезайди — и снова в бой!`;
+      }
+      if (subInfo && (subInfo.state === 'grace' || subInfo.state === 'soon') && resetCount > 0) {
+        return isSeren
+          ? `У «${a.label}» подписка ${subInfo.label}, а там ещё ${resetCount} сброс(а). Выжигай их сейчас — не дай сгореть.`
+          : `Эй, «${a.label}» уже ${subInfo.label}, а там ${resetCount} сброс(а) пылятся! Жги их первыми, пока OpenAI не вырубил тариф!`;
       }
       if (a.quota && (!a.quota.ordinaryUsageAllowed || (p != null && p <= 0) || (s != null && s <= 0))) {
         if (resetCount > 0) {
@@ -357,6 +367,19 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
   }).length;
 
   const totalResets = ctx.accounts.reduce((sum, a) => sum + getResetCreditsCount(a.quota), 0);
+  const urgentResetAccount = ctx.accounts.find((a) => {
+    const rc = getResetCreditsCount(a.quota);
+    if (rc <= 0) return false;
+    const sub = getSubscriptionBadgeInfo(a.subscriptionUntil, a.planType, rc);
+    return sub?.state === 'grace' || sub?.state === 'soon';
+  });
+  const urgentSub = urgentResetAccount
+    ? getSubscriptionBadgeInfo(
+        urgentResetAccount.subscriptionUntil,
+        urgentResetAccount.planType,
+        getResetCreditsCount(urgentResetAccount.quota)
+      )
+    : null;
   const activeP = ctx.activeAccount?.quota?.primary?.remainingPercent;
   const activeReset = formatResetCountdown(ctx.activeAccount?.quota?.primary?.resetsAt);
   const hour = ctx.hourOfDay ?? new Date().getHours();
@@ -391,6 +414,13 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
         'Всё под замком Windows DPAPI, адреса замазаны.',
       ],
       idle: [
+        ...(urgentResetAccount && urgentSub
+          ? [
+              `Напомню: у «${urgentResetAccount.label}» подписка ${urgentSub.label}, а сбросы (${getResetCreditsCount(
+                urgentResetAccount.quota
+              )}×) ещё лежат. Не копи их.`,
+            ]
+          : []),
         `В 5ч окне ещё ${activeP != null ? `${activeP}%` : 'достаточно'}. Кофе ещё тёплый — работай спокойно.`,
         `У тебя ${readyCount} ${readyCount === 1 ? 'живой слот' : 'живых слота'}. Я слежу, чтобы ты не упёрся в стену.`,
         'Для людей пять часов — долго. Для меня — пара глотков.',
@@ -449,6 +479,13 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
         'Всё спрятано, токены под Windows DPAPI. Чистота!',
       ],
       idle: [
+        ...(urgentResetAccount && urgentSub
+          ? [
+              `Кстати, «${urgentResetAccount.label}» уже ${urgentSub.label}, а там ещё ${getResetCreditsCount(
+                urgentResetAccount.quota
+              )} сброс(а) — выжигай их первыми, чтоб не сгорели!`,
+            ]
+          : []),
         `${activeP != null ? `${activeP}%` : 'Норм запас'} в 5-часовом — живём! Можно ещё полпроекта переписать.`,
         `В резерве ${readyCount} ${readyCount === 1 ? 'живой слот' : 'живых слота'}. Топи до упора, я подстрахую.`,
         'Кстати, Ctrl+Alt+S свитчит прямо из редактора, даже меня открывать не надо. Но заходи, если чё.',

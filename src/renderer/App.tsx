@@ -114,6 +114,13 @@ export const App: React.FC = () => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
 
       if (sortBy === 'label') return a.label.localeCompare(b.label, 'ru');
+      if (sortBy === 'expiring') {
+        const aExp = a.subscriptionUntil ? Date.parse(a.subscriptionUntil) : Number.POSITIVE_INFINITY;
+        const bExp = b.subscriptionUntil ? Date.parse(b.subscriptionUntil) : Number.POSITIVE_INFINITY;
+        const aVal = Number.isFinite(aExp) ? aExp : Number.POSITIVE_INFINITY;
+        const bVal = Number.isFinite(bExp) ? bExp : Number.POSITIVE_INFINITY;
+        if (aVal !== bVal) return aVal - bVal;
+      }
 
       const ap = a.quota?.primary?.remainingPercent ?? -1;
       const bp = b.quota?.primary?.remainingPercent ?? -1;
@@ -223,6 +230,7 @@ export const App: React.FC = () => {
                       <option value="smart" className="bg-[#12131E]">Лучший запас</option>
                       <option value="primary" className="bg-[#12131E]">По 5ч окну</option>
                       <option value="secondary" className="bg-[#12131E]">По 7д лимиту</option>
+                      <option value="expiring" className="bg-[#12131E]">Скоро истекут</option>
                       <option value="label" className="bg-[#12131E]">По имени</option>
                     </select>
                   </div>
@@ -348,7 +356,7 @@ export const App: React.FC = () => {
               </strong>
             </span>
           )}
-          <span className="text-[#787E99]">v2.3.0</span>
+          <span className="text-[#787E99]">v2.3.1</span>
         </div>
       </footer>
 

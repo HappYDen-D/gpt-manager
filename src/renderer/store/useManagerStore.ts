@@ -48,7 +48,7 @@ interface ManagerStore {
   switchingId: string | null;
 
   searchQuery: string;
-  sortBy: 'smart' | 'primary' | 'secondary' | 'label';
+  sortBy: 'smart' | 'primary' | 'secondary' | 'expiring' | 'label';
 
   addModalOpen: boolean;
   settingsOpen: boolean;
@@ -71,7 +71,7 @@ interface ManagerStore {
   applySnapshot: (snap: AppStateSnapshot) => void;
   setActiveTab: (tab: 'slots' | 'fleet') => void;
   setSearchQuery: (q: string) => void;
-  setSortBy: (s: 'smart' | 'primary' | 'secondary' | 'label') => void;
+  setSortBy: (s: 'smart' | 'primary' | 'secondary' | 'expiring' | 'label') => void;
   setAddModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setUpdateModalOpen: (open: boolean) => void;

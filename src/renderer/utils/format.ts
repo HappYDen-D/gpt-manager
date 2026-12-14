@@ -160,3 +160,70 @@ export function formatResetCreditTooltip(
   }
   return parts.join('\n');
 }
+
+export interface SubscriptionBadgeInfo {
+  state: 'normal' | 'soon' | 'grace';
+  label: string;
+  tooltip: string;
+  daysLeft: number;
+  untilMs: number;
+}
+
+export function getSubscriptionBadgeInfo(
+  subscriptionUntil: string | null | undefined,
+  planType: PlanType,
+  resetCount = 0,
+  nowMs = Date.now()
+): SubscriptionBadgeInfo | null {
+  if (!subscriptionUntil || planType === 'free') return null;
+  const untilMs = Date.parse(subscriptionUntil);
+  if (!Number.isFinite(untilMs)) return null;
+
+  const d = new Date(untilMs);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const shortDate = `${dd}.${mm}`;
+  const fullDate = `${dd}.${mm}.${yyyy}`;
+
+  const diffMs = untilMs - nowMs;
+  const daysLeft = Math.ceil(diffMs / 86400000);
+
+  if (diffMs < 0) {
+    const daysAgo = Math.max(1, Math.floor(-diffMs / 86400000));
+    const resetHint =
+      resetCount > 0
+        ? ` На слоте ${resetCount} неиспользованных сброса — трать в первую очередь, пока не сгорели!`
+        : ' Выжигай лимиты в первую очередь, пока OpenAI не снял тариф.';
+    return {
+      state: 'grace',
+      label: `грейс с ${shortDate}`,
+      tooltip: `Дата подписки прошла ${daysAgo}д назад (${fullDate}), но OpenAI ещё держит тариф.${resetHint}`,
+      daysLeft,
+      untilMs,
+    };
+  }
+
+  if (daysLeft <= 5) {
+    const dayTag = daysLeft <= 1 ? '≤1д' : `${daysLeft}д`;
+    const resetHint =
+      resetCount > 0
+        ? ` На слоте ещё ${resetCount} сброс(а) — не копи, используй до окончания подписки!`
+        : ' Скоро закончится оплаченный период.';
+    return {
+      state: 'soon',
+      label: `до ${shortDate} · ${dayTag}`,
+      tooltip: `Подписка до ${fullDate} (осталось ${daysLeft}д).${resetHint}`,
+      daysLeft,
+      untilMs,
+    };
+  }
+
+  return {
+    state: 'normal',
+    label: `до ${shortDate}`,
+    tooltip: `Подписка до ${fullDate} (осталось ${daysLeft}д)`,
+    daysLeft,
+    untilMs,
+  };
+}

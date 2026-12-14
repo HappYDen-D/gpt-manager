@@ -62,6 +62,29 @@ export class AccountVault {
     this.vaultPath = path.join(baseDir, 'vault.dat');
     fs.mkdirSync(baseDir, { recursive: true });
     this.load();
+    this.backfillSubscriptionDates();
+  }
+
+  private backfillSubscriptionDates(): void {
+    let changed = false;
+    for (const acc of this.accounts) {
+      if (acc.subscriptionUntil) continue;
+      const raw = this.getRawAuthJson(acc.id);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as RawCodexAuthFile;
+        const identity = extractIdentityFromAuth(parsed);
+        if (identity.subscriptionUntil) {
+          acc.subscriptionUntil = identity.subscriptionUntil;
+          changed = true;
+        }
+      } catch {
+        // ignore invalid stored json
+      }
+    }
+    if (changed) {
+      this.saveMeta();
+    }
   }
 
   private load(): void {
@@ -266,6 +289,14 @@ export class AccountVault {
       if (parsed?.tokens?.access_token) {
         this.vaultEntries[id] = this.encryptAuth(rawJson);
         this.saveVault();
+        const idx = this.accounts.findIndex((a) => a.id === id);
+        if (idx >= 0) {
+          const identity = extractIdentityFromAuth(parsed);
+          if (identity.subscriptionUntil && identity.subscriptionUntil !== this.accounts[idx].subscriptionUntil) {
+            this.accounts[idx].subscriptionUntil = identity.subscriptionUntil;
+            this.saveMeta();
+          }
+        }
       }
     } catch {
       // Ignore invalid JSON

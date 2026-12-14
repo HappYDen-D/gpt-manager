@@ -20,6 +20,7 @@ import {
   getPlanBadgeStyle,
   getQuotaColor,
   getResetCreditsCount,
+  getSubscriptionBadgeInfo,
   isResetCreditExpiringSoon,
   maskEmail,
 } from '../utils/format';
@@ -74,6 +75,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const resetCount = getResetCreditsCount(account.quota);
   const resetExpiringSoon = isResetCreditExpiringSoon(account.quota, nowMs);
   const resetTooltip = formatResetCreditTooltip(account.quota, nowMs);
+  const subInfo = getSubscriptionBadgeInfo(account.subscriptionUntil, account.planType, resetCount, nowMs);
 
   const pRem = account.quota?.primary?.remainingPercent;
   const sRem = account.quota?.secondary?.remainingPercent;
@@ -193,6 +195,21 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             >
               {badge.label}
             </span>
+
+            {subInfo && (
+              <span
+                title={subInfo.tooltip}
+                className={`shrink-0 rounded-xs border px-1.5 py-0.5 font-mono-tech text-[11px] font-semibold ${
+                  subInfo.state === 'grace'
+                    ? 'border-[#F43F5E]/45 bg-[#F43F5E]/12 text-[#FDA4AF]'
+                    : subInfo.state === 'soon'
+                    ? 'border-[#F59E0B]/45 bg-[#F59E0B]/12 text-[#FCD34D]'
+                    : 'border-white/10 bg-white/[0.04] text-[#A8AEC8]'
+                }`}
+              >
+                {subInfo.label}
+              </span>
+            )}
 
             {resetCount > 0 && (
               <button

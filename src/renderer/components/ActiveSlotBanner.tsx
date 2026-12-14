@@ -18,6 +18,7 @@ import {
   formatResetCreditTooltip,
   getPlanBadgeStyle,
   getResetCreditsCount,
+  getSubscriptionBadgeInfo,
   isResetCreditExpiringSoon,
   maskEmail,
 } from '../utils/format';
@@ -110,6 +111,7 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
   const resetCount = getResetCreditsCount(account.quota);
   const resetExpiringSoon = isResetCreditExpiringSoon(account.quota, nowMs);
   const resetTooltip = formatResetCreditTooltip(account.quota, nowMs);
+  const subInfo = getSubscriptionBadgeInfo(account.subscriptionUntil, account.planType, resetCount, nowMs);
 
   const openEditor = () => {
     sfx.playClick();
@@ -194,6 +196,21 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
               >
                 {badge.label}
               </span>
+
+              {subInfo && (
+                <span
+                  title={subInfo.tooltip}
+                  className={`rounded-xs border px-2 py-0.5 font-mono-tech text-[11px] font-semibold ${
+                    subInfo.state === 'grace'
+                      ? 'border-[#F43F5E]/45 bg-[#F43F5E]/12 text-[#FDA4AF]'
+                      : subInfo.state === 'soon'
+                      ? 'border-[#F59E0B]/45 bg-[#F59E0B]/12 text-[#FCD34D]'
+                      : 'border-white/10 bg-white/[0.04] text-[#B4B9D2]'
+                  }`}
+                >
+                  {subInfo.label}
+                </span>
+              )}
 
               {resetCount > 0 && (
                 <button
