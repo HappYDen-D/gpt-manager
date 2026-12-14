@@ -115,10 +115,22 @@ export interface UpdateInfo {
   currentVersion: string;
   latestVersion: string;
   releaseName: string;
+  releaseNotes: string | null;
   releaseUrl: string;
   portableUrl: string | null;
+  portableSize: number | null;
   setupUrl: string | null;
+  setupSize: number | null;
+  isPortable: boolean;
   publishedAt: string | null;
+}
+
+export interface UpdateDownloadProgress {
+  state: 'idle' | 'downloading' | 'verifying' | 'applying' | 'error' | 'cancelled';
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+  message?: string;
 }
 
 export interface AppStateSnapshot {
@@ -173,6 +185,8 @@ export interface GptManagerApi {
   getState: () => Promise<AppStateSnapshot>;
   restartCodexDesktop: () => Promise<{ ok: boolean; restarted: boolean; error?: string }>;
   consumeResetCredit: (accountId: string, creditId?: string | null) => Promise<ConsumeResetCreditResult>;
+  startUpdateDownload: () => Promise<{ ok: boolean; error?: string }>;
+  cancelUpdateDownload: () => Promise<void>;
   importCurrentCodex: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   importAuthFile: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   startLogin: (mode: 'oauth' | 'device') => Promise<{ sessionId: string }>;
@@ -196,5 +210,6 @@ export interface GptManagerApi {
   windowClose: () => Promise<void>;
   onLoginEvent: (cb: (ev: LoginSessionEvent) => void) => () => void;
   onRefreshProgress: (cb: (ev: RefreshProgressEvent) => void) => () => void;
+  onUpdateProgress: (cb: (ev: UpdateDownloadProgress) => void) => () => void;
   onStateChanged: (cb: (state: AppStateSnapshot) => void) => () => void;
 }

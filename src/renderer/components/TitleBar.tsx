@@ -34,6 +34,7 @@ export const TitleBar: React.FC = () => {
     refreshAll,
     restartCodexDesktop,
     setSettingsOpen,
+    setUpdateModalOpen,
     setHoveredIntent,
   } = useManagerStore();
 
@@ -113,16 +114,13 @@ export const TitleBar: React.FC = () => {
       <div className="no-drag flex items-center gap-1.5">
         {availableUpdate && (
           <button
-            onClick={() => {
-              sfx.playClick();
-              void window.gptManager.openExternal(availableUpdate.releaseUrl);
-            }}
+            onClick={() => setUpdateModalOpen(true)}
             onMouseEnter={() => {
               sfx.playHover();
               setHoveredIntent({ kind: 'update_btn', version: availableUpdate.latestVersion });
             }}
             onMouseLeave={() => setHoveredIntent(null)}
-            title={`Доступна новая версия GPT Manager v${availableUpdate.latestVersion} — открыть страницу релиза на GitHub`}
+            title={`Доступна новая версия GPT Manager v${availableUpdate.latestVersion} — нажми, чтобы скачать и обновить`}
             className="clip-chamfer-sm flex h-7 items-center gap-1.5 border border-[#C8FF2E]/60 bg-[#C8FF2E]/14 px-2.5 font-mono-tech text-[10px] font-bold text-[#C8FF2E] shadow-[0_0_14px_rgba(200,255,46,0.2)] transition hover:bg-[#C8FF2E] hover:text-[#09090D] cursor-pointer"
           >
             <ArrowUpCircle className="h-3.5 w-3.5" />

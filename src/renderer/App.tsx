@@ -9,6 +9,7 @@ import { AccountCard } from './components/AccountCard';
 import { FleetAnalytics } from './components/FleetAnalytics';
 import { CompanionStage } from './components/CompanionStage';
 import { AddAccountModal } from './components/AddAccountModal';
+import { UpdateModal } from './components/UpdateModal';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { SwitchCutIn } from './components/SwitchCutIn';
 import { ToastStack } from './components/ToastStack';
@@ -26,12 +27,14 @@ export const App: React.FC = () => {
     shortcutRegistered,
     addModalOpen,
     settingsOpen,
+    updateModalOpen,
     init,
     setActiveTab,
     setSearchQuery,
     setSortBy,
     setAddModalOpen,
     setSettingsOpen,
+    setUpdateModalOpen,
     setHoveredIntent,
     refreshAll,
   } = useManagerStore();
@@ -61,6 +64,7 @@ export const App: React.FC = () => {
       if (e.key === 'Escape') {
         if (addModalOpen) setAddModalOpen(false);
         if (settingsOpen) setSettingsOpen(false);
+        if (updateModalOpen) setUpdateModalOpen(false);
         return;
       }
 
@@ -82,7 +86,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addModalOpen, settingsOpen, refreshAll, setAddModalOpen, setSettingsOpen, setActiveTab]);
+  }, [addModalOpen, settingsOpen, updateModalOpen, refreshAll, setAddModalOpen, setSettingsOpen, setUpdateModalOpen, setActiveTab]);
 
   const activeAccount = useMemo(
     () => accounts.find((a) => a.id === activeAccountId) ?? null,
@@ -333,12 +337,13 @@ export const App: React.FC = () => {
               </strong>
             </span>
           )}
-          <span className="text-[#4F4F66]">v2.1.0</span>
+          <span className="text-[#4F4F66]">v2.2.0</span>
         </div>
       </footer>
 
       {/* Overlays */}
       <AddAccountModal />
+      <UpdateModal />
       <SettingsDrawer />
       <SwitchCutIn />
       <ToastStack />

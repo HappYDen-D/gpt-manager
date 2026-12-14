@@ -18,6 +18,7 @@ import type {
   LoginSessionEvent,
   RefreshProgressEvent,
   SwitchResult,
+  UpdateDownloadProgress,
   UpdateInfo,
 } from '../shared/types';
 import { AccountVault } from './vault';
@@ -35,7 +36,11 @@ import {
 } from './codex-login';
 import { atomicWriteAuthFile, pickBestAccount } from './switcher';
 import { isCodexDesktopRunning, restartCodexDesktop } from './codex-desktop';
-import { checkForGithubUpdate } from './updater';
+import {
+  cancelActiveUpdateDownload,
+  checkForGithubUpdate,
+  downloadAndApplyUpdate,
+} from './updater';
 import { isQuotaExhausted } from './quota-parser';
 import { revealWindow, TrayController } from './tray';
 
@@ -94,6 +99,12 @@ function sendLoginEvent(ev: LoginSessionEvent): void {
 function sendRefreshProgress(ev: RefreshProgressEvent): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('refresh:progress', ev);
+  }
+}
+
+function sendUpdateProgress(ev: UpdateDownloadProgress): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:progress', ev);
   }
 }
 
@@ -541,6 +552,24 @@ function registerIpc(): void {
   ipcMain.handle('accounts:consumeResetCredit', (_e, accountId: string, creditId?: string | null) =>
     performConsumeResetCredit(accountId, creditId)
   );
+
+  ipcMain.handle('update:startDownload', async () => {
+    if (!availableUpdateCache) {
+      return { ok: false, error: 'Нет доступного обновления' };
+    }
+    return downloadAndApplyUpdate(
+      availableUpdateCache,
+      (ev) => sendUpdateProgress(ev),
+      () => {
+        isQuitting = true;
+        app.quit();
+      }
+    );
+  });
+
+  ipcMain.handle('update:cancelDownload', () => {
+    cancelActiveUpdateDownload();
+  });
 
   ipcMain.handle(
     'accounts:updateMeta',

@@ -5,6 +5,7 @@ import type {
   GptManagerApi,
   LoginSessionEvent,
   RefreshProgressEvent,
+  UpdateDownloadProgress,
 } from '../shared/types';
 
 const api: GptManagerApi = {
@@ -12,6 +13,8 @@ const api: GptManagerApi = {
   restartCodexDesktop: () => ipcRenderer.invoke('codex:restartDesktop'),
   consumeResetCredit: (accountId, creditId) =>
     ipcRenderer.invoke('accounts:consumeResetCredit', accountId, creditId),
+  startUpdateDownload: () => ipcRenderer.invoke('update:startDownload'),
+  cancelUpdateDownload: () => ipcRenderer.invoke('update:cancelDownload'),
   importCurrentCodex: () => ipcRenderer.invoke('accounts:importCurrentCodex'),
   importAuthFile: () => ipcRenderer.invoke('accounts:importAuthFile'),
   startLogin: (mode) => ipcRenderer.invoke('accounts:startLogin', mode),
@@ -40,6 +43,11 @@ const api: GptManagerApi = {
     const handler = (_: Electron.IpcRendererEvent, ev: RefreshProgressEvent) => cb(ev);
     ipcRenderer.on('refresh:progress', handler);
     return () => ipcRenderer.removeListener('refresh:progress', handler);
+  },
+  onUpdateProgress: (cb: (ev: UpdateDownloadProgress) => void) => {
+    const handler = (_: Electron.IpcRendererEvent, ev: UpdateDownloadProgress) => cb(ev);
+    ipcRenderer.on('update:progress', handler);
+    return () => ipcRenderer.removeListener('update:progress', handler);
   },
   onStateChanged: (cb: (state: AppStateSnapshot) => void) => {
     const handler = (_: Electron.IpcRendererEvent, state: AppStateSnapshot) => cb(state);

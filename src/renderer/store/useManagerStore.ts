@@ -6,6 +6,7 @@ import type {
   AppStateSnapshot,
   CompanionId,
   LoginSessionEvent,
+  UpdateDownloadProgress,
   UpdateInfo,
 } from '../../shared/types';
 import type { HoveredIntent } from '../data/companions';
@@ -51,6 +52,8 @@ interface ManagerStore {
 
   addModalOpen: boolean;
   settingsOpen: boolean;
+  updateModalOpen: boolean;
+  updateProgress: UpdateDownloadProgress;
   loginEvent: LoginSessionEvent | null;
 
   hoveredIntent: HoveredIntent;
@@ -71,6 +74,9 @@ interface ManagerStore {
   setSortBy: (s: 'smart' | 'primary' | 'secondary' | 'label') => void;
   setAddModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setUpdateModalOpen: (open: boolean) => void;
+  startUpdateDownload: () => Promise<void>;
+  cancelUpdateDownload: () => Promise<void>;
   setHoveredIntent: (intent: HoveredIntent) => void;
   selectCompanion: (id: CompanionId) => Promise<void>;
   pokeCompanion: () => void;
@@ -142,6 +148,8 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
 
   addModalOpen: false,
   settingsOpen: false,
+  updateModalOpen: false,
+  updateProgress: { state: 'idle', percent: 0, receivedBytes: 0, totalBytes: 0 },
   loginEvent: null,
 
   hoveredIntent: null,
@@ -204,10 +212,19 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       }
     });
 
+    const offUpdate = window.gptManager.onUpdateProgress((ev) => {
+      set({ updateProgress: ev });
+      if (ev.state === 'error' && ev.message) {
+        sfx.playWarn();
+        get().pushToast('error', 'Ошибка загрузки обновления', ev.message);
+      }
+    });
+
     return () => {
       offState();
       offRefresh();
       offLogin();
+      offUpdate();
     };
   },
 
@@ -227,6 +244,27 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   setSettingsOpen: (settingsOpen) => {
     if (settingsOpen) sfx.playClick();
     set({ settingsOpen });
+  },
+  setUpdateModalOpen: (updateModalOpen) => {
+    if (updateModalOpen) sfx.playClick();
+    set((s) => ({
+      updateModalOpen,
+      updateProgress:
+        !updateModalOpen && s.updateProgress.state !== 'downloading' && s.updateProgress.state !== 'applying'
+          ? { state: 'idle', percent: 0, receivedBytes: 0, totalBytes: 0 }
+          : s.updateProgress,
+    }));
+  },
+  startUpdateDownload: async () => {
+    const st = get().updateProgress.state;
+    if (st === 'downloading' || st === 'verifying' || st === 'applying') return;
+    sfx.playClick();
+    await window.gptManager.startUpdateDownload();
+  },
+  cancelUpdateDownload: async () => {
+    sfx.playClick();
+    await window.gptManager.cancelUpdateDownload();
+    set({ updateProgress: { state: 'idle', percent: 0, receivedBytes: 0, totalBytes: 0 } });
   },
   setHoveredIntent: (hoveredIntent) => set({ hoveredIntent }),
 

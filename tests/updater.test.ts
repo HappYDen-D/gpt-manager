@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareSemver } from '../src/main/updater';
+import { compareSemver, extractReleaseNotesSummary } from '../src/main/updater';
 
 describe('updater semver comparison', () => {
   it('detects newer major, minor, and patch versions with or without v prefix', () => {
@@ -12,5 +12,13 @@ describe('updater semver comparison', () => {
     expect(compareSemver('v2.1.0', '2.1.0')).toBe(0);
     expect(compareSemver('2.0.1', '2.1.0')).toBeLessThan(0);
     expect(compareSemver('invalid', '2.1.0')).toBe(0);
+  });
+
+  it('extracts concise release bullets without exe filenames', () => {
+    const md = `## GPT Manager v2.2.0\n\n- **Авто-обновление** прямо из программы\n- Мелкий фикс \`auth.json\`\n- **GPT-Manager-2.2.0-Portable.exe** — запуск без установки`;
+    const summary = extractReleaseNotesSummary(md);
+    expect(summary).toContain('• Авто-обновление прямо из программы');
+    expect(summary).toContain('• Мелкий фикс auth.json');
+    expect(summary).not.toContain('Portable.exe');
   });
 });
