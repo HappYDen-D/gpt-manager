@@ -57,7 +57,7 @@ export const SettingsDrawer: React.FC = () => {
                     className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
                     style={{ color: comp.accent }}
                   >
-                    SYSTEM CONFIG // v2.2.0
+                    SYSTEM CONFIG // v2.3.0
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>
@@ -110,7 +110,7 @@ export const SettingsDrawer: React.FC = () => {
               <div className="rounded-xs border border-[#242438] bg-[#14141F] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Volume2 className="h-4 w-4 text-[#C8FF2E]" />
+                    <Volume2 className="h-4 w-4" style={{ color: comp.accent }} />
                     <span className="text-xs font-semibold text-white">Тактические звуки пульта</span>
                   </div>
                   <button
@@ -150,7 +150,7 @@ export const SettingsDrawer: React.FC = () => {
                     />
                     <button
                       onClick={() => sfx.playSwitch(true)}
-                      className="rounded-xs border border-[#2F2F48] bg-[#1A1A28] px-2.5 py-1 font-mono-tech text-[10px] text-[#C8FF2E] hover:border-[#C8FF2E]/60 cursor-pointer"
+                      className="rounded-xs border border-white/15 bg-[#1A1C2A] px-2.5 py-1 font-mono-tech text-[11px] text-[#E2E6F5] hover:border-white/35 cursor-pointer"
                     >
                       Тест
                     </button>
@@ -167,10 +167,10 @@ export const SettingsDrawer: React.FC = () => {
                   </div>
                   {settings.globalShortcut && (
                     <span
-                      className={`rounded-xs px-1.5 py-0.5 font-mono-tech text-[9px] font-bold ${
+                      className={`rounded-xs px-1.5 py-0.5 font-mono-tech text-[10px] font-bold ${
                         shortcutRegistered
-                          ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
-                          : 'bg-[#FF2A5F]/20 text-[#FF5C85]'
+                          ? 'bg-[#34D399]/15 text-[#34D399]'
+                          : 'bg-[#F43F5E]/20 text-[#FB7185]'
                       }`}
                     >
                       {shortcutRegistered ? 'ACTIVE' : 'BUSY'}
@@ -188,9 +188,14 @@ export const SettingsDrawer: React.FC = () => {
                         sfx.playClick();
                         void updateSettings({ globalShortcut: opt.value });
                       }}
-                      className={`rounded-xs border py-1.5 font-mono-tech text-[11px] font-semibold transition cursor-pointer ${
+                      style={
                         settings.globalShortcut === opt.value
-                          ? 'border-[#C8FF2E] bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                          ? { borderColor: comp.accent, backgroundColor: `${comp.accent}1A`, color: comp.accent }
+                          : undefined
+                      }
+                      className={`rounded-xs border py-1.5 font-mono-tech text-xs font-semibold transition cursor-pointer ${
+                        settings.globalShortcut === opt.value
+                          ? ''
                           : 'border-[#2A2A3F] bg-[#0E0E16] text-[#9A9AB5] hover:text-white'
                       }`}
                     >
@@ -262,9 +267,14 @@ export const SettingsDrawer: React.FC = () => {
                         sfx.playClick();
                         void updateSettings({ autoRefreshMinutes: opt.val });
                       }}
-                      className={`rounded-xs border py-1.5 font-mono-tech text-[11px] font-semibold transition cursor-pointer ${
+                      style={
                         settings.autoRefreshMinutes === opt.val
-                          ? 'border-[#C8FF2E] bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                          ? { borderColor: comp.accent, backgroundColor: `${comp.accent}1A`, color: comp.accent }
+                          : undefined
+                      }
+                      className={`rounded-xs border py-1.5 font-mono-tech text-xs font-semibold transition cursor-pointer ${
+                        settings.autoRefreshMinutes === opt.val
+                          ? ''
                           : 'border-[#2A2A3F] bg-[#0E0E16] text-[#9A9AB5] hover:text-white'
                       }`}
                     >
@@ -295,8 +305,8 @@ export const SettingsDrawer: React.FC = () => {
             </div>
 
             {/* Security footer with active companion stealth portrait */}
-            <div className="mt-4 flex items-center gap-3 rounded-xs border border-[#C8FF2E]/25 bg-[#C8FF2E]/5 p-2.5 text-[11px] text-[#B8C49A]">
-              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xs border border-[#C8FF2E]/40 bg-[#0D0D15]">
+            <div className="mt-4 flex items-center gap-3 rounded-xs border border-[#34D399]/25 bg-[#34D399]/6 p-2.5 text-xs text-[#A7D7C5]">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xs border border-[#34D399]/35 bg-[#0D0D15]">
                 <img
                   src={comp.sprites.stealth}
                   alt="DPAPI Vault"
@@ -304,7 +314,7 @@ export const SettingsDrawer: React.FC = () => {
                 />
               </div>
               <div className="flex flex-col gap-0.5">
-                <div className="flex items-center gap-1 font-mono-tech text-[10px] font-bold text-[#C8FF2E]">
+                <div className="flex items-center gap-1 font-mono-tech text-[11px] font-bold text-[#34D399]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   WINDOWS DPAPI ENCRYPTED VAULT
                 </div>

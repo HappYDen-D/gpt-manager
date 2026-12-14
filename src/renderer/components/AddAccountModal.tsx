@@ -167,23 +167,24 @@ export const AddAccountModal: React.FC = () => {
                 <div className="mt-5 flex-1 rounded-xs border border-[#28283E] bg-[#0B0B12] p-4">
                   {loginEvent.state === 'success' ? (
                     <div className="flex flex-col items-center py-4 text-center">
-                      <CheckCircle2 className="h-10 w-10 text-[#C8FF2E]" />
+                      <CheckCircle2 className="h-10 w-10 text-[#34D399]" />
                       <div className="mt-2 font-display text-base font-bold text-white">
                         Слот подключён!
                       </div>
-                      <div className="mt-1 font-mono-tech text-xs text-[#A5A5C2]">
+                      <div className="mt-1 font-mono-tech text-xs text-[#B4B9D2]">
                         {loginEvent.account?.email}
                       </div>
                       <div className="mt-5 flex gap-2">
                         <button
                           onClick={() => clearLoginEvent()}
-                          className="rounded-xs border border-[#2F2F48] bg-[#181826] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#C8FF2E]/60 cursor-pointer"
+                          className="rounded-xs border border-white/15 bg-[#181926] px-4 py-2 text-xs font-semibold text-white transition hover:border-white/35 cursor-pointer"
                         >
                           Добавить ещё один
                         </button>
                         <button
                           onClick={() => void handleClose()}
-                          className="clip-chamfer-sm bg-[#C8FF2E] px-5 py-2 font-display text-xs font-extrabold text-[#09090D] transition hover:bg-[#d7ff61] cursor-pointer"
+                          style={{ backgroundColor: comp.accent, color: comp.ctaText }}
+                          className="clip-chamfer-sm px-5 py-2 font-display text-xs font-extrabold transition hover:brightness-110 cursor-pointer"
                         >
                           ГОТОВО
                         </button>
@@ -214,16 +215,16 @@ export const AddAccountModal: React.FC = () => {
                       </div>
 
                       {loginEvent.deviceCode && (
-                        <div className="flex items-center justify-between rounded-xs border border-[#C8FF2E]/40 bg-[#C8FF2E]/10 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between rounded-xs border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-3.5 py-2.5">
                           <div>
-                            <div className="font-mono-tech text-[9px] text-[#C8FF2E]">КОД УСТРОЙСТВА</div>
+                            <div className="font-mono-tech text-[10px] text-[#7DD3FC]">КОД УСТРОЙСТВА</div>
                             <div className="font-mono-tech text-xl font-bold tracking-[0.2em] text-white">
                               {loginEvent.deviceCode}
                             </div>
                           </div>
                           <button
                             onClick={() => void handleCopy(loginEvent.deviceCode!, 'Код')}
-                            className="flex items-center gap-1.5 rounded-xs bg-[#C8FF2E] px-3 py-1.5 font-mono-tech text-xs font-bold text-[#09090D] cursor-pointer"
+                            className="flex items-center gap-1.5 rounded-xs bg-[#38BDF8] px-3 py-1.5 font-mono-tech text-xs font-bold text-[#06131D] cursor-pointer"
                           >
                             <Copy className="h-3.5 w-3.5" />
                             Копировать
@@ -301,7 +302,10 @@ export const AddAccountModal: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <span className="ml-2 shrink-0 font-mono-tech text-[10px] font-bold text-[#C8FF2E]">
+                    <span
+                      className="ml-2 shrink-0 font-mono-tech text-[11px] font-bold"
+                      style={{ color: comp.accent }}
+                    >
                       TOP
                     </span>
                   </button>
@@ -309,16 +313,16 @@ export const AddAccountModal: React.FC = () => {
                   <button
                     onClick={() => void startLogin('device')}
                     onMouseEnter={() => sfx.playHover()}
-                    className="flex items-center gap-3.5 rounded-xs border border-[#28283E] bg-[#161623] p-3.5 text-left transition hover:border-[#38F2D6]/50 hover:bg-[#1A1A2A] cursor-pointer"
+                    className="flex items-center gap-3.5 rounded-xs border border-[#282A3E] bg-[#161724] p-3.5 text-left transition hover:border-white/25 hover:bg-[#1B1D2E] cursor-pointer"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xs bg-[#38F2D6]/15 text-[#38F2D6]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xs bg-[#38BDF8]/15 text-[#7DD3FC]">
                       <KeyRound className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-white">
                         Вход по коду устройства (Device Auth)
                       </div>
-                      <div className="text-xs text-[#8E8EAA]">
+                      <div className="text-xs text-[#9AA0BA]">
                         Удобно для другого профиля браузера или входа с телефона
                       </div>
                     </div>
@@ -327,7 +331,7 @@ export const AddAccountModal: React.FC = () => {
                   <div className="mt-1 grid grid-cols-2 gap-2.5">
                     <button
                       onClick={() => void importCurrentCodex().then(() => setAddModalOpen(false))}
-                      className="flex items-center justify-center gap-2 rounded-xs border border-[#28283E] bg-[#151520] px-3 py-2.5 text-xs font-medium text-[#D5D5E8] transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E] cursor-pointer"
+                      className="flex items-center justify-center gap-2 rounded-xs border border-[#282A3E] bg-[#151622] px-3 py-2.5 text-xs font-medium text-[#D8DCED] transition hover:border-white/30 hover:text-white cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Из ~/.codex

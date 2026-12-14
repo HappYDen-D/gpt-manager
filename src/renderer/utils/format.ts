@@ -11,10 +11,10 @@ export function maskEmail(email: string, privacyMode: boolean): string {
 }
 
 export function getQuotaColor(remainingPercent: number | null | undefined): string {
-  if (remainingPercent == null) return '#6C6C86';
-  if (remainingPercent <= 15) return '#FF2A5F';
-  if (remainingPercent <= 45) return '#FFB800';
-  return '#C8FF2E';
+  if (remainingPercent == null) return '#8E93AD';
+  if (remainingPercent <= 15) return '#F43F5E';
+  if (remainingPercent <= 45) return '#F59E0B';
+  return '#34D399';
 }
 
 export function formatResetCountdown(resetsAt: number | null | undefined, nowMs = Date.now()): string {
@@ -73,44 +73,44 @@ export function getPlanBadgeStyle(plan: PlanType): { label: string; bg: string; 
     case 'pro':
       return {
         label: 'PRO',
-        bg: 'rgba(255, 42, 95, 0.16)',
-        text: '#FF5C85',
-        border: 'rgba(255, 42, 95, 0.45)',
+        bg: 'rgba(192, 132, 252, 0.14)',
+        text: '#D8B4FE',
+        border: 'rgba(192, 132, 252, 0.35)',
       };
     case 'plus':
       return {
         label: 'PLUS',
-        bg: 'rgba(200, 255, 46, 0.12)',
-        text: '#C8FF2E',
-        border: 'rgba(200, 255, 46, 0.35)',
+        bg: 'rgba(255, 255, 255, 0.07)',
+        text: '#E2E6F5',
+        border: 'rgba(255, 255, 255, 0.16)',
       };
     case 'team':
       return {
         label: 'TEAM',
-        bg: 'rgba(0, 229, 255, 0.12)',
-        text: '#38E8FF',
-        border: 'rgba(0, 229, 255, 0.38)',
+        bg: 'rgba(56, 189, 248, 0.12)',
+        text: '#7DD3FC',
+        border: 'rgba(56, 189, 248, 0.32)',
       };
     case 'enterprise':
       return {
         label: 'ENT',
-        bg: 'rgba(255, 184, 0, 0.14)',
-        text: '#FFB800',
-        border: 'rgba(255, 184, 0, 0.4)',
+        bg: 'rgba(245, 158, 11, 0.14)',
+        text: '#FCD34D',
+        border: 'rgba(245, 158, 11, 0.35)',
       };
     case 'free':
       return {
         label: 'FREE',
-        bg: 'rgba(138, 138, 163, 0.12)',
-        text: '#A2A2BC',
-        border: 'rgba(138, 138, 163, 0.3)',
+        bg: 'rgba(148, 154, 180, 0.12)',
+        text: '#B4B8D0',
+        border: 'rgba(148, 154, 180, 0.25)',
       };
     default:
       return {
         label: 'CHATGPT',
-        bg: 'rgba(138, 138, 163, 0.1)',
-        text: '#8A8AA3',
-        border: 'rgba(138, 138, 163, 0.25)',
+        bg: 'rgba(148, 154, 180, 0.1)',
+        text: '#A5ABC5',
+        border: 'rgba(148, 154, 180, 0.22)',
       };
   }
 }

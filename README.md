@@ -79,8 +79,8 @@
 ### Готовая сборка (рекомендуется)
 1. Перейди в **[Releases](https://github.com/HappYDen-D/gpt-manager/releases/latest)**.
 2. Скачай удобный вариант:
-   - **`GPT-Manager-2.2.0-Portable.exe`** — портативная версия, запускай без установки;
-   - **`GPT-Manager-2.2.0-Setup.exe`** — классический установщик с ярлыками и автозапуском.
+   - **`GPT-Manager-2.3.0-Portable.exe`** — портативная версия, запускай без установки;
+   - **`GPT-Manager-2.3.0-Setup.exe`** — классический установщик с ярлыками и автозапуском.
 3. Убедись, что установлен [OpenAI Codex CLI](https://github.com/openai/codex) (`npm i -g @openai/codex`).
 4. При первом запуске программа сама подхватит твой текущий аккаунт из `%USERPROFILE%\.codex\auth.json` и проверит его квоты.
 

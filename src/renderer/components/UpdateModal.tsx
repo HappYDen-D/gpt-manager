@@ -86,7 +86,7 @@ export const UpdateModal: React.FC = () => {
             <div
               className="absolute inset-x-0 top-0 h-[2px]"
               style={{
-                background: `linear-gradient(90deg, ${comp.accent} 0%, #C8FF2E 58%, transparent 100%)`,
+                background: `linear-gradient(90deg, ${comp.accent} 0%, ${comp.accent}44 58%, transparent 100%)`,
               }}
             />
 
@@ -129,13 +129,16 @@ export const UpdateModal: React.FC = () => {
             <div className="flex flex-1 flex-col p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#C8FF2E]">
+                  <div
+                    className="flex items-center gap-2 font-mono-tech text-[11px] font-bold tracking-[0.2em]"
+                    style={{ color: comp.accent }}
+                  >
                     <ArrowUpCircle className="h-3.5 w-3.5" />
                     GITHUB RELEASE // NEW BUILD
                   </div>
                   <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-extrabold text-white">
-                    <span className="text-[#8E8EAA]">v{availableUpdate.currentVersion}</span>
-                    <ArrowRight className="h-4 w-4 text-[#C8FF2E]" />
+                    <span className="text-[#9298B4]">v{availableUpdate.currentVersion}</span>
+                    <ArrowRight className="h-4 w-4" style={{ color: comp.accent }} />
                     <span className="text-white">v{availableUpdate.latestVersion}</span>
                   </h2>
                 </div>
@@ -173,22 +176,24 @@ export const UpdateModal: React.FC = () => {
                 <div className="mt-4 rounded-xs border border-[#2A2A42] bg-[#13131F] p-3">
                   <div className="flex items-center justify-between font-mono-tech text-[11px]">
                     <span className="flex items-center gap-2 text-white">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C8FF2E]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: comp.accent }} />
                       {updateProgress.state === 'downloading'
                         ? 'Скачивание сборки...'
                         : updateProgress.state === 'verifying'
                         ? 'Проверка целостности файла...'
                         : updateProgress.message || 'Применяю обновление...'}
                     </span>
-                    <span className="font-bold text-[#C8FF2E]">{updateProgress.percent}%</span>
+                    <span className="font-bold" style={{ color: comp.accent }}>
+                      {updateProgress.percent}%
+                    </span>
                   </div>
 
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-xs bg-[#09090F]">
+                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-xs bg-[#09090F]">
                     <div
                       className="h-full transition-all duration-150"
                       style={{
                         width: `${Math.max(4, updateProgress.percent)}%`,
-                        background: `linear-gradient(90deg, ${comp.accent} 0%, #C8FF2E 100%)`,
+                        background: `linear-gradient(90deg, ${comp.accent}CC 0%, ${comp.accent} 100%)`,
                       }}
                     />
                   </div>
@@ -211,8 +216,8 @@ export const UpdateModal: React.FC = () => {
               )}
 
               {/* Vault safety note */}
-              <div className="mt-4 flex items-center gap-2 text-[11px] text-[#8E8EAA]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C8FF2E]" />
+              <div className="mt-4 flex items-center gap-2 text-xs text-[#9AA0BA]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" />
                 <span>Все аккаунты и токены в %APPDATA%\GPT-Manager сохраняются автоматически.</span>
               </div>
 

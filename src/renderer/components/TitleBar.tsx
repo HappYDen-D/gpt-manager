@@ -46,7 +46,7 @@ export const TitleBar: React.FC = () => {
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] opacity-80 transition-all duration-500"
         style={{
-          background: `linear-gradient(90deg, ${comp.accent} 0%, rgba(200,255,46,0.55) 45%, transparent 100%)`,
+          background: `linear-gradient(90deg, ${comp.accent} 0%, ${comp.accent}44 48%, transparent 100%)`,
         }}
       />
 
@@ -74,17 +74,17 @@ export const TitleBar: React.FC = () => {
         </div>
 
         {/* Codex CLI pill */}
-        <div className="ml-2 hidden items-center gap-1.5 rounded-sm border border-[#252536] bg-[#12121A] px-2 py-0.5 sm:flex">
+        <div className="ml-2 hidden items-center gap-2 rounded-sm border border-[#282A3E] bg-[#131420] px-2.5 py-1 sm:flex">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              codexCliVersion ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]' : 'bg-[#FF3B6B]'
+              codexCliVersion ? 'bg-[#34D399] shadow-[0_0_8px_#34D399]' : 'bg-[#F43F5E]'
             }`}
           />
-          <span className="font-mono-tech text-[10px] text-[#9A9AB5]">
+          <span className="font-mono-tech text-[11px] text-[#B4B9D2]">
             {codexCliVersion || 'codex CLI не найден'}
           </span>
           {daemonRunning && (
-            <span className="ml-1 rounded-xs bg-[#C8FF2E]/15 px-1 font-mono-tech text-[9px] text-[#C8FF2E]">
+            <span className="rounded-xs bg-[#34D399]/14 px-1.5 py-0.2 font-mono-tech text-[10px] font-semibold text-[#6EE7B7]">
               DAEMON
             </span>
           )}
@@ -101,11 +101,11 @@ export const TitleBar: React.FC = () => {
               backgroundColor: `${comp.accent}12`,
               color: comp.accent,
             }}
-            className="no-drag hidden h-6 items-center gap-1.5 rounded-sm border px-2 font-mono-tech text-[10px] font-semibold transition hover:brightness-125 disabled:opacity-50 lg:flex cursor-pointer"
+            className="no-drag hidden h-7 items-center gap-1.5 rounded-sm border px-2.5 font-mono-tech text-[11px] font-semibold transition hover:brightness-125 disabled:opacity-50 lg:flex cursor-pointer"
           >
-            <Monitor className="h-3 w-3" />
+            <Monitor className="h-3.5 w-3.5" />
             <span>CODEX APP</span>
-            <RotateCw className={`h-2.5 w-2.5 opacity-80 ${isRestartingDesktop ? 'animate-spin' : ''}`} />
+            <RotateCw className={`h-3 w-3 opacity-80 ${isRestartingDesktop ? 'animate-spin' : ''}`} />
           </button>
         )}
       </div>
@@ -121,7 +121,12 @@ export const TitleBar: React.FC = () => {
             }}
             onMouseLeave={() => setHoveredIntent(null)}
             title={`Доступна новая версия GPT Manager v${availableUpdate.latestVersion} — нажми, чтобы скачать и обновить`}
-            className="clip-chamfer-sm flex h-7 items-center gap-1.5 border border-[#C8FF2E]/60 bg-[#C8FF2E]/14 px-2.5 font-mono-tech text-[10px] font-bold text-[#C8FF2E] shadow-[0_0_14px_rgba(200,255,46,0.2)] transition hover:bg-[#C8FF2E] hover:text-[#09090D] cursor-pointer"
+            style={{
+              borderColor: `${comp.accent}88`,
+              backgroundColor: `${comp.accent}1C`,
+              color: comp.accent,
+            }}
+            className="clip-chamfer-sm flex h-7 items-center gap-1.5 border px-2.5 font-mono-tech text-[11px] font-bold transition hover:brightness-125 cursor-pointer"
           >
             <ArrowUpCircle className="h-3.5 w-3.5" />
             <span>ОБНОВА v{availableUpdate.latestVersion}</span>
@@ -137,9 +142,9 @@ export const TitleBar: React.FC = () => {
           onMouseLeave={() => setHoveredIntent(null)}
           disabled={isRefreshingAll || accounts.length === 0}
           title="Обновить лимиты всех аккаунтов (Ctrl+R)"
-          className="flex h-7 items-center gap-1.5 rounded-xs border border-[#2A2A3D] bg-[#14141F] px-2.5 text-[11px] font-medium text-[#E5E5F2] transition hover:border-[#C8FF2E]/60 hover:text-[#C8FF2E] disabled:opacity-40 cursor-pointer"
+          className="flex h-7 items-center gap-1.5 rounded-xs border border-white/12 bg-white/[0.05] px-2.5 text-xs font-medium text-[#E5E8F5] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 cursor-pointer"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingAll ? 'animate-spin text-[#C8FF2E]' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingAll ? 'animate-spin' : ''}`} />
           <span className="hidden md:inline">Обновить все</span>
         </button>
 
@@ -150,10 +155,15 @@ export const TitleBar: React.FC = () => {
             if (next) setTimeout(() => sfx.playClick(), 30);
           }}
           title={settings.soundEnabled ? 'Выключить звуки пульта' : 'Включить звуки пульта'}
-          className={`flex h-7 w-7 items-center justify-center rounded-xs border transition cursor-pointer ${
+          style={
             settings.soundEnabled
-              ? 'border-[#252536] bg-[#14141F] text-[#C8FF2E] hover:border-[#C8FF2E]/50'
-              : 'border-[#252536] bg-[#14141F] text-[#6E6E88] hover:text-white'
+              ? { borderColor: `${comp.accent}55`, color: comp.accent }
+              : undefined
+          }
+          className={`flex h-7 w-7 items-center justify-center rounded-xs border bg-[#141522] transition cursor-pointer ${
+            settings.soundEnabled
+              ? 'hover:brightness-125'
+              : 'border-[#282A3E] text-[#868CA8] hover:text-white'
           }`}
         >
           {settings.soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}

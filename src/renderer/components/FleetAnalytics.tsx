@@ -78,17 +78,17 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
   const kindMeta = (kind: string) => {
     switch (kind) {
       case 'smart_switch':
-        return { tag: 'SMART', color: '#C8FF2E', icon: <Zap className="h-3.5 w-3.5 text-[#C8FF2E]" /> };
+        return { tag: 'SMART', color: comp.accent, icon: <Zap className="h-3.5 w-3.5" style={{ color: comp.accent }} /> };
       case 'switch':
-        return { tag: 'SWITCH', color: '#FF2A5F', icon: <ArrowRightLeft className="h-3.5 w-3.5 text-[#FF2A5F]" /> };
+        return { tag: 'SWITCH', color: '#A78BFA', icon: <ArrowRightLeft className="h-3.5 w-3.5 text-[#A78BFA]" /> };
       case 'added':
-        return { tag: 'ADDED', color: '#00E5FF', icon: <PlusCircle className="h-3.5 w-3.5 text-[#00E5FF]" /> };
+        return { tag: 'ADDED', color: '#34D399', icon: <PlusCircle className="h-3.5 w-3.5 text-[#34D399]" /> };
       case 'reset_credit':
-        return { tag: 'RESET', color: '#38F2D6', icon: <RotateCcw className="h-3.5 w-3.5 text-[#38F2D6]" /> };
+        return { tag: 'RESET', color: '#38BDF8', icon: <RotateCcw className="h-3.5 w-3.5 text-[#38BDF8]" /> };
       case 'refresh':
-        return { tag: 'SCAN', color: '#A5A5C2', icon: <RefreshCw className="h-3.5 w-3.5 text-[#A5A5C2]" /> };
+        return { tag: 'SCAN', color: '#989EB8', icon: <RefreshCw className="h-3.5 w-3.5 text-[#989EB8]" /> };
       default:
-        return { tag: 'ERROR', color: '#FF5C85', icon: <Flame className="h-3.5 w-3.5 text-[#FF5C85]" /> };
+        return { tag: 'ERROR', color: '#FB7185', icon: <Flame className="h-3.5 w-3.5 text-[#FB7185]" /> };
     }
   };
 
@@ -102,8 +102,8 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
     >
       {/* Fleet Charge Overview */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
-          <div className="font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
+        <div className="clip-chamfer-sm border border-[#272A3E] bg-[#131420] p-4">
+          <div className="font-mono-tech text-[11px] tracking-wider text-[#989EB8]">
             ОБЩИЙ ЗАРЯД 5Ч
           </div>
           <div
@@ -112,13 +112,13 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
           >
             {stats.avgP != null ? `${stats.avgP}%` : '—'}
           </div>
-          <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
-            Живых слотов: <strong className="text-[#C8FF2E]">{stats.ready}</strong> / {stats.total}
+          <div className="mt-1 font-mono-tech text-xs text-[#9AA0BA]">
+            Живых слотов: <strong className="text-[#34D399]">{stats.ready}</strong> / {stats.total}
           </div>
         </div>
 
-        <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
-          <div className="font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
+        <div className="clip-chamfer-sm border border-[#272A3E] bg-[#131420] p-4">
+          <div className="font-mono-tech text-[11px] tracking-wider text-[#989EB8]">
             ОБЩИЙ ЗАРЯД 7Д
           </div>
           <div
@@ -127,47 +127,47 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
           >
             {stats.avgS != null ? `${stats.avgS}%` : '—'}
           </div>
-          <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
+          <div className="mt-1 font-mono-tech text-xs text-[#9AA0BA]">
             Средний недельный запас
           </div>
         </div>
 
-        <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
-          <div className="flex items-center gap-1.5 font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
-            <RotateCcw className="h-3 w-3 text-[#38F2D6]" />
+        <div className="clip-chamfer-sm border border-[#272A3E] bg-[#131420] p-4">
+          <div className="flex items-center gap-1.5 font-mono-tech text-[11px] tracking-wider text-[#989EB8]">
+            <RotateCcw className="h-3.5 w-3.5 text-[#38BDF8]" />
             СБРОСЫ ЛИМИТА
           </div>
           <div
             className="mt-1.5 font-display text-2xl font-black"
-            style={{ color: stats.totalResetCredits > 0 ? '#38F2D6' : '#6C6C86' }}
+            style={{ color: stats.totalResetCredits > 0 ? '#7DD3FC' : '#8E94AE' }}
           >
             {stats.totalResetCredits}
           </div>
-          <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
+          <div className="mt-1 font-mono-tech text-xs text-[#9AA0BA]">
             {stats.totalResetCredits > 0
               ? `На ${stats.accountsWithReset} ${stats.accountsWithReset === 1 ? 'слоте' : 'слотах'}`
               : 'Доступных купонов нет'}
           </div>
         </div>
 
-        <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
-          <div className="flex items-center gap-1.5 font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
-            <Clock className="h-3 w-3 text-[#00E5FF]" />
+        <div className="clip-chamfer-sm border border-[#272A3E] bg-[#131420] p-4">
+          <div className="flex items-center gap-1.5 font-mono-tech text-[11px] tracking-wider text-[#989EB8]">
+            <Clock className="h-3.5 w-3.5" style={{ color: comp.accent }} />
             БЛИЖАЙШИЙ СБРОС 5Ч
           </div>
           {stats.nextResetAcc ? (
             <>
-              <div className="mt-1.5 font-display text-xl font-black text-[#00E5FF]">
+              <div className="mt-1.5 font-display text-xl font-black text-white">
                 {formatResetCountdown(stats.nextResetAcc.quota?.primary?.resetsAt, nowMs)}
               </div>
-              <div className="mt-1 truncate font-mono-tech text-[10px] text-[#9A9AB5]">
+              <div className="mt-1 truncate font-mono-tech text-xs text-[#A5ABC5]">
                 {stats.nextResetAcc.label} · {formatResetClock(stats.nextResetAcc.quota?.primary?.resetsAt)}
               </div>
             </>
           ) : (
             <>
-              <div className="mt-1.5 font-display text-xl font-black text-[#C8FF2E]">100%</div>
-              <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
+              <div className="mt-1.5 font-display text-xl font-black text-[#34D399]">100%</div>
+              <div className="mt-1 font-mono-tech text-xs text-[#9AA0BA]">
                 Все окна полные
               </div>
             </>
@@ -176,14 +176,14 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
       </div>
 
       {/* Live Switchboard Log */}
-      <div className="clip-chamfer border border-[#252538] bg-[#11111A] p-4">
-        <div className="flex items-center justify-between border-b border-[#202032] pb-3">
+      <div className="clip-chamfer border border-[#272A3E] bg-[#12131F] p-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-[#FF2A5F]" />
+            <Activity className="h-4 w-4" style={{ color: comp.accent }} />
             <h3 className="font-display text-xs font-extrabold tracking-wider text-white">
               ЖУРНАЛ ПЕРЕКЛЮЧЕНИЙ
             </h3>
-            <span className="font-mono-tech text-[10px] text-[#7A7A96]">
+            <span className="font-mono-tech text-xs text-[#9298B4]">
               [{activityLog.length}]
             </span>
           </div>

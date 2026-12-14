@@ -94,6 +94,7 @@ export const App: React.FC = () => {
   );
 
   const activePrimaryRem = activeAccount?.quota?.primary?.remainingPercent ?? null;
+  const isSearching = searchQuery.trim().length > 0;
 
   const filteredAccounts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -105,7 +106,7 @@ export const App: React.FC = () => {
             a.note.toLowerCase().includes(q) ||
             a.planType.toLowerCase().includes(q)
         )
-      : [...accounts];
+      : accounts.filter((a) => a.id !== activeAccountId);
 
     list.sort((a, b) => {
       if (a.id === activeAccountId) return -1;
@@ -131,14 +132,15 @@ export const App: React.FC = () => {
     return list;
   }, [accounts, activeAccountId, searchQuery, sortBy]);
 
+  const reserveCount = activeAccount ? Math.max(0, accounts.length - 1) : accounts.length;
   const prettyShortcut = (settings.globalShortcut || '').replace('CommandOrControl', 'Ctrl');
 
   return (
     <div
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[#09090D] text-[#F5F5FA]"
+      className="flex h-screen w-screen flex-col overflow-hidden bg-[#090A0F] text-[#F5F6FA]"
       style={{
-        backgroundImage: `radial-gradient(circle at 84% 20%, ${comp.bgTint}, transparent 44%), radial-gradient(circle at 14% 88%, rgba(200, 255, 46, 0.06), transparent 42%), linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px)`,
-        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px',
+        backgroundImage: `radial-gradient(circle at 84% 18%, ${comp.bgTint}, transparent 42%), linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px)`,
+        backgroundSize: '100% 100%, 36px 36px, 36px 36px',
       }}
     >
       <TitleBar />
@@ -146,14 +148,19 @@ export const App: React.FC = () => {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Main Left/Center Workspace */}
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
-          {/* Active Slot Banner */}
+          {/* Active Slot HERO Banner */}
           <ActiveSlotBanner account={activeAccount} nowMs={nowMs} />
 
           {/* Toolbar */}
-          <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 rounded-xs border border-[#242436] bg-[#101018] p-1">
+          <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1 rounded-xs border border-[#26283B] bg-[#11121C] p-1">
               {[
-                { id: 'slots' as const, label: 'ПУЛ СЛОТОВ', count: accounts.length, icon: Layers },
+                {
+                  id: 'slots' as const,
+                  label: activeAccount && !isSearching ? 'РЕЗЕРВ' : 'СЛОТЫ',
+                  count: activeAccount && !isSearching ? reserveCount : accounts.length,
+                  icon: Layers,
+                },
                 { id: 'fleet' as const, label: 'ФЛОТ И ЛОГ', count: null, icon: Activity },
               ].map((t) => {
                 const Icon = t.icon;
@@ -163,15 +170,15 @@ export const App: React.FC = () => {
                     key={t.id}
                     onClick={() => setActiveTab(t.id)}
                     className={`relative flex items-center gap-1.5 rounded-xs px-3 py-1.5 font-display text-[11px] font-bold tracking-wider transition cursor-pointer ${
-                      active ? 'text-white' : 'text-[#7E7E9C] hover:text-[#D5D5EC]'
+                      active ? 'text-white' : 'text-[#9297B2] hover:text-[#E2E6F5]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="mainTabPill"
                         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                        className="absolute inset-0 rounded-xs bg-[#1E1E2E]"
-                        style={{ boxShadow: `inset 0 0 0 1px ${comp.accent}77` }}
+                        className="absolute inset-0 rounded-xs bg-[#1C1E2E]"
+                        style={{ boxShadow: `inset 0 0 0 1px ${comp.accent}66` }}
                       />
                     )}
                     <Icon
@@ -181,8 +188,8 @@ export const App: React.FC = () => {
                     <span className="relative z-10">{t.label}</span>
                     {t.count != null && (
                       <span
-                        className="relative z-10 font-mono-tech text-[10px]"
-                        style={{ color: comp.accent }}
+                        className="relative z-10 font-mono-tech text-[11px]"
+                        style={{ color: active ? comp.accent : '#8E94AE' }}
                       >
                         [{t.count}]
                       </span>
@@ -196,27 +203,27 @@ export const App: React.FC = () => {
               {activeTab === 'slots' && (
                 <>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E8A]" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#868CA8]" />
                     <input
                       ref={searchInputRef}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Поиск (Ctrl+K)..."
-                      className="h-8 w-44 rounded-xs border border-[#252538] bg-[#12121B] pl-8 pr-2.5 text-xs text-white placeholder-[#666680] outline-none transition focus:w-52 focus:border-[#38F2D6]"
+                      className="h-9 w-40 rounded-xs border border-[#282A3F] bg-[#12131E] pl-8 pr-2.5 text-xs text-white placeholder-[#8288A4] outline-none transition focus:w-48 focus:border-white/35"
                     />
                   </div>
 
-                  <div className="flex h-8 items-center gap-1 rounded-xs border border-[#252538] bg-[#12121B] px-2">
-                    <SlidersHorizontal className="h-3 w-3 text-[#7A7A96]" />
+                  <div className="flex h-9 items-center gap-1.5 rounded-xs border border-[#282A3F] bg-[#12131E] px-2.5">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#868CA8]" />
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                      className="bg-transparent font-mono-tech text-[11px] text-[#D0D0E4] outline-none cursor-pointer"
+                      className="bg-transparent font-mono-tech text-xs text-[#D8DCED] outline-none cursor-pointer"
                     >
-                      <option value="smart" className="bg-[#12121B]">Лучший запас</option>
-                      <option value="primary" className="bg-[#12121B]">По 5ч окну</option>
-                      <option value="secondary" className="bg-[#12121B]">По 7д лимиту</option>
-                      <option value="label" className="bg-[#12121B]">По имени</option>
+                      <option value="smart" className="bg-[#12131E]">Лучший запас</option>
+                      <option value="primary" className="bg-[#12131E]">По 5ч окну</option>
+                      <option value="secondary" className="bg-[#12131E]">По 7д лимиту</option>
+                      <option value="label" className="bg-[#12131E]">По имени</option>
                     </select>
                   </div>
                 </>
@@ -229,9 +236,9 @@ export const App: React.FC = () => {
                   setHoveredIntent({ kind: 'add_btn' });
                 }}
                 onMouseLeave={() => setHoveredIntent(null)}
-                className="clip-chamfer-sm flex h-8 items-center gap-1.5 bg-[#C8FF2E] px-3.5 font-display text-[11px] font-extrabold text-[#09090D] shadow-[0_0_16px_rgba(200,255,46,0.25)] transition hover:bg-[#d8ff66] active:scale-95 cursor-pointer"
+                className="clip-chamfer-sm flex h-9 items-center gap-1.5 border border-white/18 bg-white/[0.08] px-3.5 font-display text-[11px] font-bold text-white transition hover:border-white/35 hover:bg-white/[0.15] active:scale-95 cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
+                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                 ДОБАВИТЬ
               </button>
             </div>
@@ -255,37 +262,41 @@ export const App: React.FC = () => {
                 key="empty"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xs border border-dashed border-[#2A2A40] bg-[#101018]/60 p-8 text-center"
+                className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xs border border-dashed border-[#2C2F46] bg-[#10111A]/65 p-8 text-center"
               >
                 <img
                   src={comp.sprites.welcome}
                   alt={comp.name}
-                  className="h-40 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)]"
+                  className="h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)]"
                 />
                 <div
                   className="mt-2 font-mono-tech text-[11px] tracking-[0.2em]"
                   style={{ color: comp.accent }}
                 >
-                  {accounts.length === 0 ? 'EMPTY SWITCHBOARD' : 'NO MATCHES'}
+                  {isSearching ? 'NO MATCHES' : accounts.length === 0 ? 'EMPTY SWITCHBOARD' : 'RESERVE POOL EMPTY'}
                 </div>
                 <div className="mt-1 font-display text-base font-bold text-white">
-                  {accounts.length === 0
+                  {isSearching
+                    ? 'Ничего не найдено по фильтру'
+                    : accounts.length === 0
                     ? 'Добавь свои аккаунты ChatGPT'
-                    : 'Ничего не найдено по фильтру'}
+                    : 'Добавь запасной аккаунт для свитча'}
                 </div>
-                <p className="mt-1 max-w-sm text-xs text-[#8E8EAA]">
-                  {accounts.length === 0
+                <p className="mt-1.5 max-w-md text-[13px] text-[#9FA5BF]">
+                  {isSearching
+                    ? 'Попробуй очистить строку поиска.'
+                    : accounts.length === 0
                     ? 'После добавления ты сможешь отслеживать 5ч и 7д лимиты на каждом слоте и переключать Codex одним кликом.'
-                    : 'Попробуй очистить строку поиска.'}
+                    : 'Основной слот уже закреплён сверху. Закинь ещё один аккаунт — и сможешь мгновенно переключаться, когда 5ч окно закончится.'}
                 </p>
-                {accounts.length === 0 && (
+                {!isSearching && (
                   <button
                     onClick={() => setAddModalOpen(true)}
                     style={{ backgroundColor: comp.accent, color: comp.ctaText }}
                     className="clip-chamfer-sm mt-4 flex items-center gap-2 px-5 py-2.5 font-display text-xs font-extrabold transition hover:brightness-110 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
-                    ПОДКЛЮЧИТЬ АККАУНТ
+                    {accounts.length === 0 ? 'ПОДКЛЮЧИТЬ АККАУНТ' : 'ДОБАВИТЬ ЗАПАСНОЙ СЛОТ'}
                   </button>
                 )}
               </motion.div>
@@ -293,7 +304,7 @@ export const App: React.FC = () => {
               <motion.div
                 key="grid"
                 layout
-                className="mt-4 grid grid-cols-1 gap-3.5 pb-5 xl:grid-cols-2"
+                className="mt-4 grid grid-cols-1 gap-4 pb-5 xl:grid-cols-2"
               >
                 <AnimatePresence mode="popLayout">
                   {filteredAccounts.map((acc) => (
@@ -316,28 +327,28 @@ export const App: React.FC = () => {
       </div>
 
       {/* Bottom Tactical Status Footer */}
-      <footer className="flex h-6 shrink-0 items-center justify-between border-t border-[#1D1D2C] bg-[#0A0A10] px-4 font-mono-tech text-[10px] text-[#666680]">
-        <div className="flex items-center gap-3">
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#1F2132] bg-[#0B0C12] px-4 font-mono-tech text-[11px] text-[#8E94AE]">
+        <div className="flex items-center gap-4">
           <span>
-            <strong className="text-[#9A9AB5]">Ctrl+R</strong> обновить
+            <strong className="text-[#CBD0E4]">Ctrl+R</strong> обновить
           </span>
           <span>
-            <strong className="text-[#9A9AB5]">Ctrl+N</strong> добавить
+            <strong className="text-[#CBD0E4]">Ctrl+N</strong> добавить
           </span>
           <span>
-            <strong className="text-[#9A9AB5]">Ctrl+K</strong> поиск
+            <strong className="text-[#CBD0E4]">Ctrl+K</strong> поиск
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           {prettyShortcut && (
             <span>
               Авто-свитч:{' '}
-              <strong className={shortcutRegistered ? 'text-[#C8FF2E]' : 'text-[#FF6B91]'}>
+              <strong style={{ color: shortcutRegistered ? comp.accent : '#FB7185' }}>
                 {prettyShortcut}
               </strong>
             </span>
           )}
-          <span className="text-[#4F4F66]">v2.2.0</span>
+          <span className="text-[#787E99]">v2.3.0</span>
         </div>
       </footer>
 

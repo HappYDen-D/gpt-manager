@@ -97,7 +97,7 @@ export const COMPANIONS: Record<CompanionId, CompanionConfig> = {
     role: 'техно-приколистка пульта',
     accent: '#FF3B6B',
     accentSoft: '#FF6B91',
-    secondary: '#C8FF2E',
+    secondary: '#F59E0B',
     ctaText: '#FFFFFF',
     bgTint: 'rgba(255, 59, 107, 0.16)',
     sprites: {

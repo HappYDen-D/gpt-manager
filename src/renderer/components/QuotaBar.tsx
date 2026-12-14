@@ -27,20 +27,25 @@ export const QuotaBar: React.FC<QuotaBarProps> = ({
   const color = getQuotaColor(rem);
   const countdown = formatResetCountdown(windowData?.resetsAt, nowMs);
   const clock = formatResetClock(windowData?.resetsAt);
+  const isLg = size === 'lg';
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#9A9AB5]">
+    <div className={`flex flex-col ${isLg ? 'gap-2' : 'gap-1.5'}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`font-mono-tech font-semibold tracking-wider ${
+              isLg ? 'text-xs text-[#D2D6EA]' : 'text-xs text-[#B6BBD2]'
+            }`}
+          >
             {title}
           </span>
           {windowData?.resetsAt && (
             <span
               title={`Точное время сброса: ${clock}`}
-              className="flex items-center gap-1 font-mono-tech text-[10px] text-[#6E6E8A]"
+              className="flex items-center gap-1 font-mono-tech text-xs text-[#9AA0BA]"
             >
-              <Clock className="h-2.5 w-2.5" />
+              <Clock className="h-3 w-3 shrink-0 text-[#868CA8]" />
               {countdown}
             </span>
           )}
@@ -48,36 +53,36 @@ export const QuotaBar: React.FC<QuotaBarProps> = ({
 
         <div className="flex items-baseline gap-1">
           <span
-            className={`font-display font-bold tabular-nums ${
-              size === 'lg' ? 'text-base' : 'text-xs'
+            className={`font-display font-extrabold tabular-nums leading-none ${
+              isLg ? 'text-2xl' : 'text-[15px]'
             }`}
             style={{ color }}
           >
             {rem != null ? `${rem}%` : '—'}
           </span>
           {rem != null && (
-            <span className="font-mono-tech text-[9px] text-[#6E6E8A]">ост.</span>
+            <span className="font-mono-tech text-[11px] text-[#8E94AE]">ост.</span>
           )}
         </div>
       </div>
 
       {/* Segmented tactical bar */}
       <div
-        className={`relative w-full overflow-hidden rounded-[2px] bg-[#0B0B11] ring-1 ring-[#252536] ${
-          size === 'lg' ? 'h-3' : 'h-2'
+        className={`relative w-full overflow-hidden rounded-[3px] bg-[#090A10] ring-1 ring-white/[0.09] ${
+          isLg ? 'h-3.5' : 'h-2.5'
         }`}
       >
         <motion.div
           initial={false}
           animate={{ width: `${rem ?? 0}%` }}
           transition={{ type: 'spring', stiffness: 160, damping: 22 }}
-          className="h-full rounded-[1px]"
+          className="h-full rounded-[2px]"
           style={{
             background:
               rem != null
-                ? `linear-gradient(90deg, ${color}BB 0%, ${color} 100%)`
+                ? `linear-gradient(90deg, ${color}C8 0%, ${color} 100%)`
                 : 'transparent',
-            boxShadow: rem != null && rem > 0 ? `0 0 12px ${color}66` : 'none',
+            boxShadow: rem != null && rem > 0 ? `0 0 12px ${color}44` : 'none',
           }}
         />
         {/* 10 subtle tactical grid notches */}
@@ -85,7 +90,7 @@ export const QuotaBar: React.FC<QuotaBarProps> = ({
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(to right, transparent, transparent calc(10% - 1px), rgba(9,9,13,0.7) calc(10% - 1px), rgba(9,9,13,0.7) 10%)',
+              'repeating-linear-gradient(to right, transparent, transparent calc(10% - 1px), rgba(9,10,16,0.72) calc(10% - 1px), rgba(9,10,16,0.72) 10%)',
           }}
         />
       </div>

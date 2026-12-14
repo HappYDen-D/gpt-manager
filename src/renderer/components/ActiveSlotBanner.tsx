@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, CheckCircle2, Copy, RefreshCw, RotateCcw, Sparkles, Terminal, Zap } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Edit3,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Terminal,
+  Zap,
+} from 'lucide-react';
 import type { AccountProfile } from '../../shared/types';
 import { useManagerStore } from '../store/useManagerStore';
 import { COMPANIONS } from '../data/companions';
@@ -8,7 +17,6 @@ import {
   formatRelativeChecked,
   formatResetCreditTooltip,
   getPlanBadgeStyle,
-  getQuotaColor,
   getResetCreditsCount,
   isResetCreditExpiringSoon,
   maskEmail,
@@ -30,6 +38,7 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
     accounts,
     refreshOne,
     consumeResetCredit,
+    updateMeta,
     smartSwitch,
     setAddModalOpen,
     setHoveredIntent,
@@ -38,25 +47,28 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
 
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draftLabel, setDraftLabel] = useState('');
+  const [draftNote, setDraftNote] = useState('');
   const comp = COMPANIONS[settings.companion];
 
   if (!account) {
     return (
-      <div className="clip-chamfer relative shrink-0 overflow-hidden border border-[#2A2A3D] bg-[#12121A]/90 p-5">
+      <div className="clip-chamfer relative shrink-0 overflow-hidden border border-[#2D3048] bg-[#13141F] p-5">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div
-              className="font-mono-tech text-[10px] font-semibold tracking-widest"
+              className="font-mono-tech text-[11px] font-semibold tracking-widest"
               style={{ color: comp.accent }}
             >
-              CODEX ACTIVE SLOT // OFFLINE
+              ОСНОВНОЙ СЛОТ CODEX // НЕ ВЫБРАН
             </div>
-            <h2 className="mt-1 font-display text-lg font-bold text-white">
+            <h2 className="mt-1.5 font-display text-xl font-extrabold text-white">
               Нет активного аккаунта в Codex
             </h2>
-            <p className="mt-1 text-xs text-[#9A9AB5]">
+            <p className="mt-1 text-[13px] text-[#A8ACC4]">
               Добавь первый аккаунт ChatGPT или импортируй текущий из{' '}
-              <code className="font-mono-tech text-[#C8FF2E]">~/.codex/auth.json</code>.
+              <code className="font-mono-tech text-[#E2E6F5]">~/.codex/auth.json</code>.
             </p>
           </div>
           <button
@@ -69,9 +81,9 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
             style={{
               backgroundColor: comp.accent,
               color: comp.ctaText,
-              boxShadow: `0 0 24px ${comp.accent}55`,
+              boxShadow: `0 0 24px ${comp.accent}44`,
             }}
-            className="clip-chamfer-sm flex items-center gap-2 px-4 py-2.5 font-display text-xs font-bold transition hover:brightness-110 cursor-pointer"
+            className="clip-chamfer-sm flex h-10 items-center gap-2 px-5 font-display text-xs font-extrabold transition hover:brightness-110 cursor-pointer"
           >
             <Sparkles className="h-4 w-4" />
             ДОБАВИТЬ АККАУНТ
@@ -90,10 +102,29 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
     primaryRem != null && secondaryRem != null
       ? Math.min(primaryRem, secondaryRem)
       : primaryRem ?? secondaryRem ?? null;
-  const quotaColor = getQuotaColor(minLeft);
+  const isExhausted =
+    account.status === 'limited' ||
+    (account.quota && (!account.quota.ordinaryUsageAllowed || (minLeft != null && minLeft <= 0)));
+  const heroAccent = isExhausted ? '#F43F5E' : comp.accent;
+
   const resetCount = getResetCreditsCount(account.quota);
   const resetExpiringSoon = isResetCreditExpiringSoon(account.quota, nowMs);
   const resetTooltip = formatResetCreditTooltip(account.quota, nowMs);
+
+  const openEditor = () => {
+    sfx.playClick();
+    setDraftLabel(account.label);
+    setDraftNote(account.note || '');
+    setEditing(true);
+  };
+
+  const commitEdit = () => {
+    sfx.playClick();
+    const cleanLabel = draftLabel.trim() || account.label;
+    const cleanNote = draftNote.trim();
+    setEditing(false);
+    void updateMeta(account.id, { label: cleanLabel, note: cleanNote });
+  };
 
   const handleCopyEmail = async () => {
     sfx.playClick();
@@ -104,33 +135,57 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
   };
 
   return (
-    <section className="clip-chamfer relative shrink-0 overflow-hidden border border-[#2D2D42] bg-gradient-to-br from-[#161622] via-[#12121A] to-[#0E0E15] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
-      {/* Top glowing accent strip */}
+    <section
+      className="clip-chamfer relative shrink-0 overflow-hidden bg-gradient-to-br from-[#181A28] via-[#131521] to-[#0E1019] p-5 transition-colors duration-300"
+      style={{
+        border: `1.5px solid ${heroAccent}5C`,
+        boxShadow: `0 18px 46px rgba(0, 0, 0, 0.52), inset 0 1px 0 ${heroAccent}44`,
+      }}
+    >
+      {/* Dominant top bar & subtle ambient wash */}
       <div
-        className="absolute inset-x-0 top-0 h-[2px] transition-all duration-500"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[3px] transition-all duration-500"
         style={{
-          background: `linear-gradient(90deg, ${comp.accent} 0%, ${quotaColor} 60%, transparent 100%)`,
+          background: `linear-gradient(90deg, ${heroAccent} 0%, ${heroAccent}66 55%, transparent 100%)`,
         }}
+      />
+      <div
+        className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full blur-[90px] transition-colors duration-500"
+        style={{ backgroundColor: `${heroAccent}22` }}
       />
 
       {/* Scan overlay when refreshing */}
       {isRefreshing && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="animate-scan-sweep h-full w-1/3 bg-gradient-to-r from-transparent via-[#38F2D6]/15 to-transparent" />
+          <div className="animate-scan-sweep h-full w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="relative z-10 flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
+            {/* Top Meta Row */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-xs bg-[#C8FF2E]/15 px-2 py-0.5 font-mono-tech text-[10px] font-bold tracking-wider text-[#C8FF2E] ring-1 ring-[#C8FF2E]/40">
-                <CheckCircle2 className="h-3 w-3" />
-                АКТИВЕН В CODEX
+              <span
+                className="inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 font-mono-tech text-[11px] font-bold tracking-wider"
+                style={{
+                  backgroundColor: `${heroAccent}1F`,
+                  color: heroAccent,
+                  boxShadow: `inset 0 0 0 1px ${heroAccent}55`,
+                }}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor: heroAccent,
+                    boxShadow: `0 0 8px ${heroAccent}`,
+                  }}
+                />
+                {isExhausted ? 'ЛИМИТ ИСЧЕРПАН' : 'АКТИВЕН В CODEX'}
               </span>
 
               <span
-                className="rounded-xs px-2 py-0.5 font-mono-tech text-[10px] font-bold tracking-wider"
+                className="rounded-xs px-2 py-0.5 font-mono-tech text-[11px] font-semibold tracking-wider"
                 style={{
                   backgroundColor: badge.bg,
                   color: badge.text,
@@ -157,43 +212,62 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
                   }}
                   onMouseLeave={() => setHoveredIntent(null)}
                   title={resetTooltip}
-                  className={`inline-flex items-center gap-1 rounded-xs border px-2 py-0.5 font-mono-tech text-[10px] font-bold tracking-wider transition hover:brightness-125 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-xs border px-2 py-0.5 font-mono-tech text-[11px] font-bold tracking-wider transition hover:brightness-125 cursor-pointer ${
                     resetExpiringSoon
-                      ? 'border-[#FFB800]/60 bg-[#FFB800]/16 text-[#FFB800]'
-                      : 'border-[#38F2D6]/55 bg-[#38F2D6]/14 text-[#38F2D6]'
+                      ? 'border-[#F59E0B]/60 bg-[#F59E0B]/15 text-[#FBBF24]'
+                      : 'border-[#38BDF8]/50 bg-[#38BDF8]/12 text-[#7DD3FC]'
                   }`}
                 >
                   <RotateCcw className={`h-3 w-3 ${isResetting ? 'animate-spin' : ''}`} />
-                  СБРОСОВ: {resetCount}
+                  ×{resetCount}
                 </button>
               )}
 
-              <span className="font-mono-tech text-[10px] text-[#787894]">
-                обновлено: {formatRelativeChecked(account.lastCheckedAt, nowMs)}
+              <span className="font-mono-tech text-xs text-[#989EB8]">
+                {formatRelativeChecked(account.lastCheckedAt, nowMs)}
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
-              <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-white">
-                {account.label}
-              </h2>
+            {/* Hero Slot Name & Email */}
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="flex items-center gap-2">
+                <h2
+                  onDoubleClick={openEditor}
+                  title="Двойной клик для редактирования"
+                  className="truncate font-display text-[22px] font-extrabold leading-tight tracking-tight text-white"
+                >
+                  {account.label}
+                </h2>
+                <button
+                  onClick={openEditor}
+                  title="Переименовать или изменить заметку"
+                  className="flex h-6 w-6 items-center justify-center rounded-xs text-[#8E94AE] transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
               <button
                 onClick={() => void handleCopyEmail()}
                 title="Нажми, чтобы скопировать email"
-                className="group inline-flex items-center gap-1.5 truncate font-mono-tech text-xs text-[#A5A5C2] transition hover:text-white cursor-pointer"
+                className="group inline-flex items-center gap-1.5 truncate font-mono-tech text-[13px] text-[#B8BDD4] transition hover:text-white cursor-pointer"
               >
                 <span>{maskEmail(account.email, settings.privacyMode)}</span>
                 {copied ? (
-                  <Check className="h-3 w-3 text-[#C8FF2E]" />
+                  <Check className="h-3.5 w-3.5 text-[#34D399]" />
                 ) : (
-                  <Copy className="h-3 w-3 opacity-0 transition group-hover:opacity-70" />
+                  <Copy className="h-3 w-3 opacity-40 transition group-hover:opacity-100" />
                 )}
               </button>
             </div>
-            {account.note && <div className="mt-1 text-xs text-[#8D8DA8]">{account.note}</div>}
+
+            {account.note && !editing && (
+              <div className="mt-1.5 text-[13px] text-[#9FA5BF]">{account.note}</div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Hero Actions: 1 Dominant Primary CTA + Calm Secondary Actions */}
+          <div className="flex flex-wrap items-center gap-2">
             {resetCount > 0 && (
               <button
                 onClick={() => {
@@ -212,7 +286,7 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
                 onMouseLeave={() => setHoveredIntent(null)}
                 disabled={isResetting}
                 title={resetTooltip}
-                className="flex h-9 items-center gap-1.5 rounded-xs border border-[#38F2D6]/55 bg-[#38F2D6]/14 px-3 text-xs font-semibold text-[#38F2D6] transition hover:bg-[#38F2D6] hover:text-[#071514] disabled:opacity-50 cursor-pointer"
+                className="flex h-10 items-center gap-1.5 rounded-xs border border-[#38BDF8]/45 bg-[#38BDF8]/10 px-3.5 text-xs font-semibold text-[#7DD3FC] transition hover:bg-[#38BDF8]/20 hover:text-white disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className={`h-3.5 w-3.5 ${isResetting ? 'animate-spin' : ''}`} />
                 Сбросить
@@ -227,9 +301,9 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
               }}
               onMouseLeave={() => setHoveredIntent(null)}
               disabled={isRefreshing}
-              className="flex h-9 items-center gap-1.5 rounded-xs border border-[#2D2D44] bg-[#181826] px-3 text-xs font-semibold text-[#E5E5F2] transition hover:border-[#38F2D6]/60 hover:text-[#38F2D6] disabled:opacity-50 cursor-pointer"
+              className="flex h-10 items-center gap-1.5 rounded-xs border border-white/12 bg-white/[0.05] px-3.5 text-xs font-semibold text-[#E2E6F5] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-[#38F2D6]' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               Обновить
             </button>
 
@@ -245,17 +319,69 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
                 style={{
                   backgroundColor: comp.accent,
                   color: comp.ctaText,
-                  boxShadow: `0 0 20px ${comp.accent}55`,
+                  boxShadow: `0 0 24px ${comp.accent}48`,
                 }}
-                className="clip-chamfer-sm flex h-9 items-center gap-1.5 px-3.5 font-display text-[11px] font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                className="clip-chamfer-sm flex h-10 items-center gap-2 px-4 font-display text-xs font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
-                <Zap className="h-3.5 w-3.5 fill-current" />
+                <Zap className="h-4 w-4 fill-current" />
                 СВИТЧ НА ЛУЧШИЙ
               </button>
             )}
           </div>
         </div>
 
+        {/* Inline Editor for Active Hero Slot */}
+        <AnimatePresence>
+          {editing && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="flex flex-wrap items-center gap-2 rounded-xs border border-white/15 bg-[#0C0D15] p-3">
+                <input
+                  autoFocus
+                  value={draftLabel}
+                  onChange={(e) => setDraftLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitEdit();
+                    if (e.key === 'Escape') setEditing(false);
+                  }}
+                  maxLength={32}
+                  placeholder="Название слота"
+                  className="h-8 flex-1 min-w-[160px] rounded-xs border border-white/12 bg-[#141624] px-2.5 font-display text-xs font-bold text-white outline-none focus:border-white/40"
+                />
+                <input
+                  value={draftNote}
+                  onChange={(e) => setDraftNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitEdit();
+                    if (e.key === 'Escape') setEditing(false);
+                  }}
+                  maxLength={64}
+                  placeholder="Заметка..."
+                  className="h-8 flex-[1.5] min-w-[200px] rounded-xs border border-white/12 bg-[#141624] px-2.5 text-xs text-[#E2E6F5] outline-none focus:border-white/40"
+                />
+                <button
+                  onClick={() => setEditing(false)}
+                  className="h-8 rounded-xs px-2.5 text-xs text-[#9AA0BA] hover:text-white cursor-pointer"
+                >
+                  Отмена
+                </button>
+                <button
+                  onClick={commitEdit}
+                  style={{ backgroundColor: comp.accent, color: comp.ctaText }}
+                  className="h-8 rounded-xs px-3 font-display text-xs font-bold cursor-pointer"
+                >
+                  Сохранить
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Confirm Reset Credit Strip */}
         <AnimatePresence>
           {confirmReset && resetCount > 0 && (
             <motion.div
@@ -264,26 +390,26 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-[#38F2D6]/50 bg-[#0D1A1D] px-3.5 py-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xs border border-[#38F2D6]/45 bg-[#0A1014]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-[#38BDF8]/45 bg-[#0D1622] px-3.5 py-2.5">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xs border border-[#38BDF8]/40 bg-[#0A1018]">
                     <img
                       src={minLeft != null && minLeft >= 40 ? comp.sprites.tease : comp.sprites.hyped}
                       alt={comp.name}
                       className="h-full w-full scale-[1.6] object-cover object-[50%_15%]"
                     />
                   </div>
-                  <div className="text-xs text-[#D6FFF8]">
+                  <div className="text-[13px] text-[#E0F2FE]">
                     {minLeft != null && minLeft >= 40
                       ? `У слота «${account.label}» ещё ${minLeft}% заряда — точно тратим 1 сброс из ${resetCount}?`
-                      : `Применить 1 сброс к «${account.label}» (останется ${Math.max(0, resetCount - 1)}) и вернуть лимит?`}
+                      : `Применить 1 сброс к «${account.label}» (останется ${Math.max(0, resetCount - 1)}) и обнулить лимит?`}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setConfirmReset(false)}
                     disabled={isResetting}
-                    className="rounded-xs px-2.5 py-1 text-xs text-[#9A9AB5] hover:text-white cursor-pointer"
+                    className="rounded-xs px-3 py-1.5 text-xs text-[#A8ACC4] hover:text-white cursor-pointer"
                   >
                     Отмена
                   </button>
@@ -294,7 +420,7 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
                       });
                     }}
                     disabled={isResetting}
-                    className="clip-chamfer-sm bg-[#38F2D6] px-3.5 py-1 font-display text-[11px] font-extrabold text-[#071514] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                    className="clip-chamfer-sm bg-[#38BDF8] px-3.5 py-1.5 font-display text-xs font-extrabold text-[#06131D] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
                   >
                     {isResetting ? 'СБРАСЫВАЮ...' : 'ДА, СБРОСИТЬ'}
                   </button>
@@ -304,7 +430,8 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
           )}
         </AnimatePresence>
 
-        <div className="grid grid-cols-1 gap-4 rounded-xs border border-[#222234] bg-[#0D0D14]/85 p-3.5 sm:grid-cols-2">
+        {/* Big Hero Quota Readout */}
+        <div className="grid grid-cols-1 gap-5 rounded-xs border border-white/[0.08] bg-[#0B0C14]/85 p-4 sm:grid-cols-2">
           <QuotaBar
             windowData={account.quota?.primary}
             fallbackTitle="5Ч ОКНО"
@@ -320,15 +447,15 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
         </div>
 
         {(account.quota?.credits?.hasCredits || account.lastError) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             {account.quota?.credits?.hasCredits && (
-              <span className="inline-flex items-center gap-1.5 font-mono-tech text-[#C8FF2E]">
-                <Terminal className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1.5 font-mono-tech text-[#34D399]">
+                <Terminal className="h-3.5 w-3.5" />
                 Кредиты: {account.quota.credits.unlimited ? 'Безлимит' : account.quota.credits.balance ?? '0'}
               </span>
             )}
             {account.lastError && (
-              <span className="truncate font-mono-tech text-[#FF6B91]">⚠ {account.lastError}</span>
+              <span className="truncate font-mono-tech text-[#FB7185]">⚠ {account.lastError}</span>
             )}
           </div>
         )}

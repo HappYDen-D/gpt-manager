@@ -397,54 +397,54 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
           <div className="mb-1 flex items-center justify-between pl-1">
             <div className="flex items-center gap-2">
               <span
-                className="font-display text-[11px] font-extrabold tracking-wider transition-colors"
+                className="font-display text-xs font-extrabold tracking-wider transition-colors"
                 style={{ color: comp.accent }}
               >
                 {comp.name.toUpperCase()}
               </span>
-              <span className="font-mono-tech text-[9px] text-[#6E6E8A]">{moodMeta.tag}</span>
+              <span className="font-mono-tech text-[10px] text-[#9298B4]">{moodMeta.tag}</span>
             </div>
-            <span className="font-mono-tech text-[9px] text-[#666682]">
+            <span className="font-mono-tech text-[10px] text-[#868CA8]">
               {hoveredIntent ? 'live' : 'клик'}
             </span>
           </div>
-          <p className="min-h-[34px] pl-1 text-xs leading-relaxed text-[#E9E9F5]">{dialogue}</p>
+          <p className="min-h-[38px] pl-1 text-[13px] leading-relaxed text-[#EEF0FA]">{dialogue}</p>
         </motion.div>
 
         {/* Mini Fleet Telemetry */}
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xs border border-[#222234] bg-[#11111A] px-2.5 py-1.5 text-center">
-            <div className="font-mono-tech text-[9px] text-[#7A7A96]">СЛОТОВ</div>
-            <div className="mt-0.5 font-display text-sm font-extrabold text-white">
+          <div className="rounded-xs border border-[#26283B] bg-[#12131E] px-2.5 py-2 text-center">
+            <div className="font-mono-tech text-[10px] text-[#9298B4]">СЛОТОВ</div>
+            <div className="mt-0.5 font-display text-[15px] font-extrabold text-white">
               {accounts.length}
             </div>
           </div>
-          <div className="rounded-xs border border-[#222234] bg-[#11111A] px-2.5 py-1.5 text-center">
-            <div className="font-mono-tech text-[9px] text-[#7A7A96]">ЖИВЫХ</div>
-            <div className="mt-0.5 font-display text-sm font-extrabold text-[#C8FF2E]">
+          <div className="rounded-xs border border-[#26283B] bg-[#12131E] px-2.5 py-2 text-center">
+            <div className="font-mono-tech text-[10px] text-[#9298B4]">ЖИВЫХ</div>
+            <div className="mt-0.5 font-display text-[15px] font-extrabold text-[#34D399]">
               {readySlots}
             </div>
           </div>
-          <div className="rounded-xs border border-[#222234] bg-[#11111A] px-2.5 py-1.5 text-center">
-            <div className="font-mono-tech text-[9px] text-[#7A7A96]">
+          <div className="rounded-xs border border-[#26283B] bg-[#12131E] px-2.5 py-2 text-center">
+            <div className="font-mono-tech text-[10px] text-[#9298B4]">
               {totalResetCredits > 0 ? 'СБРОСЫ' : 'СР. 5Ч'}
             </div>
             {totalResetCredits > 0 ? (
               <div
                 title={`Доступно сбросов лимита по всем слотам: ${totalResetCredits} · Средний 5ч запас: ${avgPrimary ?? '—'}%`}
-                className="mt-0.5 font-display text-sm font-extrabold text-[#38F2D6]"
+                className="mt-0.5 font-display text-[15px] font-extrabold text-[#7DD3FC]"
               >
                 ↻ {totalResetCredits}
               </div>
             ) : (
-              <div className="mt-0.5 font-display text-sm font-extrabold text-[#FFB800]">
+              <div className="mt-0.5 font-display text-[15px] font-extrabold text-[#F59E0B]">
                 {avgPrimary != null ? `${avgPrimary}%` : '—'}
               </div>
             )}
           </div>
         </div>
 
-        {/* Primary Action CTA */}
+        {/* Secondary Quick-Switch Trigger (keeps Active Hero CTA as #1 visual anchor) */}
         {accounts.length > 1 ? (
           <div className="flex flex-col gap-1.5">
             <button
@@ -456,23 +456,28 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
               onMouseLeave={() => setHoveredIntent(null)}
               disabled={switchingId !== null}
               style={{
-                backgroundColor: comp.accent,
-                color: comp.ctaText,
-                boxShadow: `0 0 26px ${comp.accent}55`,
+                borderColor: `${comp.accent}77`,
+                backgroundColor: `${comp.accent}18`,
+                color: '#F5F6FA',
               }}
-              className="clip-chamfer-sm group relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden font-display text-xs font-extrabold tracking-wider transition hover:brightness-110 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+              className="clip-chamfer-sm group relative flex h-10 w-full items-center justify-center gap-2 overflow-hidden border font-display text-xs font-extrabold tracking-wider transition hover:brightness-125 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
             >
-              <Zap className="h-4 w-4 fill-current transition-transform group-hover:rotate-12" />
+              <Zap
+                className="h-4 w-4 transition-transform group-hover:rotate-12"
+                style={{ color: comp.accent, fill: comp.accent }}
+              />
               <span>{switchingId ? 'ПЕРЕКЛЮЧАЮ...' : 'КИНУТЬ ЛУЧШИЙ СЛОТ'}</span>
             </button>
             {prettyShortcut && (
-              <div className="flex items-center justify-center gap-1.5 font-mono-tech text-[9px] text-[#787894]">
-                <Keyboard className="h-2.5 w-2.5" style={{ color: comp.accent }} />
+              <div className="flex items-center justify-center gap-1.5 font-mono-tech text-[11px] text-[#9298B4]">
+                <Keyboard className="h-3 w-3" style={{ color: comp.accent }} />
                 <span>Глобальный хоткей:</span>
-                <span className="rounded-xs border border-[#28283C] bg-[#141420] px-1.5 py-0.2 text-[#D5D5EC]">
+                <span className="rounded-xs border border-white/12 bg-[#141624] px-1.5 py-0.5 text-[#E2E6F5]">
                   {prettyShortcut}
                 </span>
-                {shortcutRegistered && <span className="text-[#C8FF2E]">●</span>}
+                {shortcutRegistered && (
+                  <span style={{ color: comp.accent }}>●</span>
+                )}
               </div>
             )}
           </div>

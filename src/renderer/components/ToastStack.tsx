@@ -12,17 +12,17 @@ export const ToastStack: React.FC = () => {
         {toasts.map((t) => {
           const border =
             t.kind === 'success'
-              ? 'border-[#C8FF2E]/50'
+              ? 'border-[#34D399]/50'
               : t.kind === 'error'
-              ? 'border-[#FF2A5F]/60'
-              : 'border-[#00E5FF]/50';
+              ? 'border-[#F43F5E]/60'
+              : 'border-[#38BDF8]/50';
           const icon =
             t.kind === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C8FF2E]" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399]" />
             ) : t.kind === 'error' ? (
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#FF2A5F]" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#FB7185]" />
             ) : (
-              <Info className="h-4 w-4 shrink-0 text-[#00E5FF]" />
+              <Info className="h-4 w-4 shrink-0 text-[#38BDF8]" />
             );
 
           return (
