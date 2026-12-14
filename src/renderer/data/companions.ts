@@ -1,5 +1,5 @@
 import type { AccountProfile, CompanionId, CompanionMood } from '../../shared/types';
-import { formatResetCountdown } from '../utils/format';
+import { formatResetCountdown, getResetCreditsCount } from '../utils/format';
 
 import serenIdle from '../assets/companions/seren_idle.png';
 import serenHyped from '../assets/companions/seren_hyped.png';
@@ -27,6 +27,8 @@ export type HoveredIntent =
   | null
   | { kind: 'card'; account: AccountProfile; isActive: boolean }
   | { kind: 'switch_cta'; label?: string; remaining?: number | null }
+  | { kind: 'reset_credit_btn'; label: string; count: number; remaining: number | null }
+  | { kind: 'update_btn'; version: string }
   | { kind: 'delete_btn'; label: string }
   | { kind: 'privacy_toggle' }
   | { kind: 'add_btn' }
@@ -38,10 +40,13 @@ export interface CompanionContext {
   activeAccount: AccountProfile | null;
   isRefreshing: boolean;
   justSwitched: boolean;
+  justReset: boolean;
   justChangedCompanion: boolean;
+  companionSwapCount: number;
   privacyMode: boolean;
   hoveredIntent: HoveredIntent;
   pokeStreak: number;
+  hourOfDay?: number;
 }
 
 export interface CompanionConfig {
@@ -124,6 +129,12 @@ export function computeCompanionMood(ctx: CompanionContext): CompanionMood {
     switch (ctx.hoveredIntent.kind) {
       case 'switch_cta':
         return 'ready_switch';
+      case 'reset_credit_btn':
+        return ctx.hoveredIntent.remaining != null && ctx.hoveredIntent.remaining >= 45
+          ? 'tease'
+          : 'hyped';
+      case 'update_btn':
+        return 'hyped';
       case 'delete_btn':
         return 'warning';
       case 'privacy_toggle':
@@ -137,8 +148,9 @@ export function computeCompanionMood(ctx: CompanionContext): CompanionMood {
         if (a.status === 'relogin') return 'warning';
         const p = a.quota?.primary?.remainingPercent;
         const s = a.quota?.secondary?.remainingPercent;
+        const resets = getResetCreditsCount(a.quota);
         if (a.quota && (!a.quota.ordinaryUsageAllowed || (p != null && p <= 0) || (s != null && s <= 0))) {
-          return 'burned';
+          return resets > 0 ? 'ready_switch' : 'burned';
         }
         if (p != null && p <= 25) return 'tease';
         if (p != null && p >= 80 && !ctx.hoveredIntent.isActive) return 'hyped';
@@ -148,7 +160,8 @@ export function computeCompanionMood(ctx: CompanionContext): CompanionMood {
   }
 
   if (ctx.justChangedCompanion) return 'welcome';
-  if (ctx.justSwitched) return 'hyped';
+  if (ctx.justReset || ctx.justSwitched) return 'hyped';
+  if (ctx.pokeStreak >= 5) return ctx.companion === 'seren' ? 'stealth' : 'scanning';
   if (ctx.pokeStreak >= 2) return 'tease';
   if (ctx.accounts.length === 0) return 'welcome';
 
@@ -170,14 +183,57 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
   const isSeren = ctx.companion === 'seren';
 
   if (ctx.justChangedCompanion && !ctx.hoveredIntent && !ctx.isRefreshing) {
-    return isSeren
-      ? 'Приняла смену у Миры. Стало потише, правда? Кофе ещё тёплый.'
-      : 'Так, Серен пошла допивать кофе, пульт мой! Ну чё, кого сегодня ломаем?';
+    const serenHandoffs = [
+      'Приняла смену у Миры. Стало потише, правда? Кофе ещё тёплый.',
+      'Мира опять накрутила громкость пульта. Убавила, можно работать спокойно.',
+      'Смена поста. Она оставила тут три открытых лога и фантик — я уже убрала.',
+      'Вернулась. Мира сказала, что я слишком медленная, но квоты всё равно под контролем.',
+      'Тихо и прохладно. Продолжаем с того места, где остановились.',
+    ];
+    const miraHandoffs = [
+      'Так, Серен пошла допивать кофе, пульт мой! Ну чё, кого сегодня ломаем?',
+      'Всё, тихий час окончен! Перехватываю управление на нормальной скорости!',
+      'Серен передала дежурство и просила не ронять прод. Обещать не буду, но слоты подстрахую!',
+      'Оп, моя очередь! Давай посмотрим, сколько процентов мы успеем сжечь за час.',
+      'Вернулась с подзарядки! Если Серен тебя усыпила — сейчас разбудим.',
+    ];
+    const list = isSeren ? serenHandoffs : miraHandoffs;
+    return list[Math.abs(ctx.companionSwapCount) % list.length];
+  }
+
+  if (ctx.justReset && !ctx.hoveredIntent && !ctx.isRefreshing) {
+    const serenResets = [
+      'Купон сработал — окно снова чистое. Хорошо, что не стал копить его до пенсии.',
+      'Лимит обнулён. Как свежая кружка кофе посреди ночи.',
+      'Готово, слот снова в строю. Можно спокойно дописать задуманное.',
+    ];
+    const miraResets = [
+      'Бум! Кнопка «второе дыхание» сработала — лимит обнулён, погнали дальше!',
+      'Обожаю эти купоны сброса! Как чит-код на бесконечную ману!',
+      'Слот реанимирован в секунду! Не зря держали заначку!',
+    ];
+    const list = isSeren ? serenResets : miraResets;
+    return list[Math.abs(clickSeed) % list.length];
   }
 
   // Context-aware hover reactions
   if (ctx.hoveredIntent && !ctx.isRefreshing) {
     const h = ctx.hoveredIntent;
+    if (h.kind === 'reset_credit_btn') {
+      if (h.remaining != null && h.remaining >= 45) {
+        return isSeren
+          ? `У «${h.label}» ещё ${h.remaining}% заряда. Я бы приберегла сброс (×${h.count}) на момент, когда окно реально сядет.`
+          : `Погоди, на «${h.label}» ещё ${h.remaining}%! Зачем тратить купон (×${h.count}) на почти полном слоте?`;
+      }
+      return isSeren
+        ? `На «${h.label}» есть сброс (×${h.count}). Нажми — и не держи его в сундуке, как зелья до титров.`
+        : `Опа, на «${h.label}» лежит сброс (×${h.count})! Жми — мгновенно обнулим кулдаун и погнали!`;
+    }
+    if (h.kind === 'update_btn') {
+      return isSeren
+        ? `Вышла версия v${h.version}. Все твои слоты в сейфе останутся на месте — можно обновиться спокойно.`
+        : `О, свежая обнова v${h.version} подъехала! Забирай с GitHub — аккаунты никуда не пропадут!`;
+    }
     if (h.kind === 'switch_cta') {
       if (h.label) {
         return isSeren
@@ -216,20 +272,26 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
       const p = a.quota?.primary?.remainingPercent;
       const s = a.quota?.secondary?.remainingPercent;
       const reset = formatResetCountdown(a.quota?.primary?.resetsAt);
+      const resetCount = getResetCreditsCount(a.quota);
       if (a.status === 'relogin') {
         return isSeren
           ? `У «${a.label}» закончилась сессия. Обнови логин — и он вернётся.`
           : `«${a.label}» разлогинился, токен протух. Перезайди — и снова в бой!`;
       }
       if (a.quota && (!a.quota.ordinaryUsageAllowed || (p != null && p <= 0) || (s != null && s <= 0))) {
+        if (resetCount > 0) {
+          return isSeren
+            ? `«${a.label}» на нуле, но у него лежит сброс (×${resetCount}). Можно оживить прямо сейчас.`
+            : `«${a.label}» спекся, но там заначка — сброс ×${resetCount}! Жми ↻ и реанимируй!`;
+        }
         return isSeren
           ? `«${a.label}» на нуле. Остынет через ${reset} — не трогай его пока.`
           : `«${a.label}» в пепел! Отдохнёт ${reset}, а пока бери другой.`;
       }
       if (h.isActive) {
         return isSeren
-          ? `«${a.label}» сейчас активен${p != null ? ` (${p}% в 5ч)` : ''}. Всё идёт ровно.`
-          : `«${a.label}» прямо сейчас в деле${p != null ? ` — ещё ${p}%` : ''}. Полёт нормальный!`;
+          ? `«${a.label}» сейчас активен${p != null ? ` (${p}% в 5ч)` : ''}${resetCount > 0 ? ` · есть сброс ×${resetCount}` : ''}. Всё идёт ровно.`
+          : `«${a.label}» прямо сейчас в деле${p != null ? ` — ещё ${p}%` : ''}${resetCount > 0 ? ` и сброс ×${resetCount} в кармане` : ''}. Полёт нормальный!`;
       }
       if (p != null && p >= 80) {
         return isSeren
@@ -247,19 +309,40 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
     }
   }
 
-  // Poke reactions (zero pick-me, genuine charm & dry humor)
+  // Poke reactions & secret streak easter eggs (zero pick-me, genuine charm & dry humor)
+  if (ctx.pokeStreak >= 8) {
+    return isSeren
+      ? `Ладно, ${ctx.pokeStreak} кликов — ты победил. Держи воображаемый эспрессо ☕ и возвращайся к коду.`
+      : `${ctx.pokeStreak} кликов подряд! Ещё один — и я переименую твой главный слот в «Кот-разрушитель»!`;
+  }
+  if (ctx.pokeStreak >= 5) {
+    const serenHide = [
+      'Всё. Я в воротник. Вылезу, когда перестанешь тыкать.',
+      'Пятьсот лет пролетят незаметно, а ты всё ещё проверяешь, нажимаюсь ли я.',
+      'Слишком много внимания для ночной смены. Прячусь.',
+    ];
+    const miraHyper = [
+      `Окей, режим «гипер-кликер» (${ctx.pokeStreak}×) засчитан! Очки вниз — сканирую твою прокрастинацию!`,
+      'Брелок-кот в шоке от твоего APM. Может, лучше коммит запушим?',
+      'Всё, включила хакерский визор! Вижу, что ты делаешь всё, кроме задачи.',
+    ];
+    const pool = isSeren ? serenHide : miraHyper;
+    return pool[Math.abs(clickSeed) % pool.length];
+  }
   if (ctx.pokeStreak >= 2) {
     const serenPokes = [
       '...Я не кнопка. Хотя если тебе так спокойнее — ладно.',
       `Уже ${ctx.pokeStreak} раз ткнул. Может, лучше кофе заварим, пока 5-часовое окно тикает?`,
       'У меня уши чувствительные, вообще-то. Вернись к коду.',
       'Для людей пять минут — мелочь, но ты тратишь их на клики по мне.',
+      'Если ищешь секретную концовку — её нет. Ну, почти нет.',
     ];
     const miraPokes = [
       `Эй, кликер, ${ctx.pokeStreak} раз подряд! Мышку не сломай там!`,
       'Ачивку за упорство выдать или всё-таки кодить пойдём?',
       'Очки поправляю, не мешай! Ща случайно тебе не тот слот воткну.',
       'Ладно-ладно, я тут, не уснула. Жми уже куда надо!',
+      'Проверяешь пинг? Отклик 0 мс, настроение боевое, отстань от куртки!',
     ];
     const pool = isSeren ? serenPokes : miraPokes;
     return pool[Math.abs(clickSeed) % pool.length];
@@ -273,8 +356,12 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
     return a.quota.ordinaryUsageAllowed && p > 0 && s > 0;
   }).length;
 
+  const totalResets = ctx.accounts.reduce((sum, a) => sum + getResetCreditsCount(a.quota), 0);
   const activeP = ctx.activeAccount?.quota?.primary?.remainingPercent;
   const activeReset = formatResetCountdown(ctx.activeAccount?.quota?.primary?.resetsAt);
+  const hour = ctx.hourOfDay ?? new Date().getHours();
+  const isLateNight = hour >= 0 && hour < 6;
+  const isMorning = hour >= 6 && hour < 11;
 
   if (isSeren) {
     const pools: Record<CompanionMood, string[]> = {
@@ -309,6 +396,14 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
         'Для людей пять часов — долго. Для меня — пара глотков.',
         'Если лень открывать окно — просто жми Ctrl+Alt+S из редактора.',
         'Шкалы спокойные. Как начнёт заканчиваться — я дам знать.',
+        ...(totalResets > 0
+          ? [`В запасе ещё ${totalResets} ${totalResets === 1 ? 'сброс лимита' : 'сброса лимита'} — подушка безопасности на месте.`]
+          : []),
+        ...(isLateNight
+          ? ['Глубокая ночь — самое спокойное время для кода. Только не забудь поспать потом.']
+          : isMorning
+          ? ['Доброе утро. Я уже проснулась — почти. Счётчики на месте.']
+          : ['Мира звала меня на энергетик, но я остаюсь при своём чёрном кофе.']),
       ],
       tease: [
         `Осталось ${activeP != null ? `${activeP}%` : 'немного'}. Ты всегда так быстро их тратишь?`,
@@ -359,6 +454,14 @@ export function getCompanionDialogue(mood: CompanionMood, ctx: CompanionContext,
         'Кстати, Ctrl+Alt+S свитчит прямо из редактора, даже меня открывать не надо. Но заходи, если чё.',
         'Пока всё зелёное — не тормозим. Как запахнет жареным, перекину слот.',
         'Мой брелок-кот одобряет текущую нагрузку. Едем дальше!',
+        ...(totalResets > 0
+          ? [`У нас ещё ${totalResets} ${totalResets === 1 ? 'купон сброса' : 'купона сброса'} в кармане — можно не экономить!`]
+          : []),
+        ...(isLateNight
+          ? ['Мы сегодня вообще спать планируем или спидраним до рассвета? Я за второй вариант!']
+          : isMorning
+          ? ['Утро доброе! Серен ещё зевает, так что утренний разгон беру на себя.']
+          : ['Если чё, Codex Desktop я сама перезапущу после свитча — руками дёргать не придётся.']),
       ],
       tease: [
         `Осталось ${activeP != null ? `${activeP}%` : 'крохи'}. Ставлю свой брелок, что через два промпта будем свитчить!`,

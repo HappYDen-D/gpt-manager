@@ -9,14 +9,18 @@ import {
   KeyRound,
   Pin,
   RefreshCw,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import type { AccountProfile } from '../../shared/types';
 import { useManagerStore } from '../store/useManagerStore';
 import {
   formatRelativeChecked,
+  formatResetCreditTooltip,
   getPlanBadgeStyle,
   getQuotaColor,
+  getResetCreditsCount,
+  isResetCreditExpiringSoon,
   maskEmail,
 } from '../utils/format';
 import { sfx } from '../utils/sound';
@@ -41,8 +45,10 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const {
     settings,
     refreshingIds,
+    resettingIds,
     switchingId,
     refreshOne,
+    consumeResetCredit,
     switchTo,
     updateMeta,
     deleteAccount,
@@ -56,12 +62,18 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const [draftNote, setDraftNote] = useState(account.note || '');
   const [draftColor, setDraftColor] = useState(account.accentColor || '#FF2A5F');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const isRefreshing = Boolean(refreshingIds[account.id]);
+  const isResetting = Boolean(resettingIds[account.id]);
   const isSwitching = switchingId === account.id;
   const badge = getPlanBadgeStyle(account.planType);
   const comp = COMPANIONS[settings.companion];
+
+  const resetCount = getResetCreditsCount(account.quota);
+  const resetExpiringSoon = isResetCreditExpiringSoon(account.quota, nowMs);
+  const resetTooltip = formatResetCreditTooltip(account.quota, nowMs);
 
   const pRem = account.quota?.primary?.remainingPercent;
   const sRem = account.quota?.secondary?.remainingPercent;
@@ -118,6 +130,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
       onMouseLeave={() => {
         setHoveredIntent(null);
         setConfirmDelete(false);
+        setConfirmReset(false);
       }}
       className={`clip-chamfer-sm group relative flex flex-col justify-between overflow-hidden border p-4 transition-all duration-200 ${
         isActive
@@ -172,6 +185,35 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             >
               {badge.label}
             </span>
+
+            {resetCount > 0 && (
+              <button
+                onClick={() => {
+                  sfx.playClick();
+                  setConfirmDelete(false);
+                  setConfirmReset((v) => !v);
+                }}
+                onMouseEnter={() => {
+                  sfx.playHover();
+                  setHoveredIntent({
+                    kind: 'reset_credit_btn',
+                    label: account.label,
+                    count: resetCount,
+                    remaining: pRem ?? null,
+                  });
+                }}
+                onMouseLeave={() => setHoveredIntent({ kind: 'card', account, isActive })}
+                title={resetTooltip}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-xs border px-1.5 py-0.5 font-mono-tech text-[9px] font-bold tracking-wider transition hover:brightness-125 cursor-pointer ${
+                  resetExpiringSoon
+                    ? 'border-[#FFB800]/60 bg-[#FFB800]/16 text-[#FFB800]'
+                    : 'border-[#38F2D6]/50 bg-[#38F2D6]/14 text-[#38F2D6]'
+                }`}
+              >
+                <RotateCcw className={`h-2.5 w-2.5 ${isResetting ? 'animate-spin' : ''}`} />
+                <span>×{resetCount}</span>
+              </button>
+            )}
 
             <button
               onClick={openEditor}
@@ -325,7 +367,59 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         )}
       </div>
 
-      {/* Delete confirmation adult portrait banner */}
+      {/* Reset credit confirmation banner */}
+      <AnimatePresence>
+        {confirmReset && resetCount > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            className="relative z-10 mt-3 flex items-center justify-between gap-2 rounded-xs border border-[#38F2D6]/55 bg-[#0E191B] px-2.5 py-1.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-[#38F2D6]/45 bg-[#0A1014]">
+                <img
+                  src={minLeft != null && minLeft >= 40 ? comp.sprites.tease : comp.sprites.hyped}
+                  alt={comp.name}
+                  className="h-full w-full scale-[1.55] object-cover object-[50%_15%]"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[#D6FFF8]">
+                  {minLeft != null && minLeft >= 40
+                    ? `Ещё ${minLeft}% заряда — точно тратим сброс?`
+                    : 'Сжечь 1 сброс и обнулить лимит?'}
+                </div>
+                <div className="font-mono-tech text-[9px] text-[#7FCBC1]">
+                  Доступно: {resetCount} → останется {Math.max(0, resetCount - 1)}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                onClick={() => setConfirmReset(false)}
+                disabled={isResetting}
+                className="rounded-xs px-2 py-1 text-[10px] text-[#A5A5C2] hover:text-white cursor-pointer"
+              >
+                Нет
+              </button>
+              <button
+                onClick={() => {
+                  void consumeResetCredit(account.id).then((ok) => {
+                    if (ok) setConfirmReset(false);
+                  });
+                }}
+                disabled={isResetting}
+                className="rounded-xs bg-[#38F2D6] px-2.5 py-1 font-display text-[10px] font-extrabold text-[#071514] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+              >
+                {isResetting ? '...' : 'СБРОСИТЬ'}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete confirmation portrait banner */}
       <AnimatePresence>
         {confirmDelete && (
           <motion.div
@@ -398,9 +492,40 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-[#00E5FF]' : ''}`} />
           </button>
 
+          {resetCount > 0 && (
+            <button
+              onClick={() => {
+                sfx.playClick();
+                setConfirmDelete(false);
+                setConfirmReset((v) => !v);
+              }}
+              onMouseEnter={() => {
+                sfx.playHover();
+                setHoveredIntent({
+                  kind: 'reset_credit_btn',
+                  label: account.label,
+                  count: resetCount,
+                  remaining: pRem ?? null,
+                });
+              }}
+              onMouseLeave={() => setHoveredIntent({ kind: 'card', account, isActive })}
+              disabled={isResetting}
+              title={resetTooltip}
+              className={`flex h-7 items-center gap-1 rounded-xs border px-2 font-mono-tech text-[10px] font-bold transition disabled:opacity-40 cursor-pointer ${
+                isExhausted
+                  ? 'border-[#38F2D6]/70 bg-[#38F2D6]/18 text-[#38F2D6] shadow-[0_0_12px_rgba(56,242,214,0.22)] hover:bg-[#38F2D6] hover:text-[#071514]'
+                  : 'border-[#28283C] bg-[#181826] text-[#38F2D6] hover:border-[#38F2D6]/60 hover:bg-[#38F2D6]/12'
+              }`}
+            >
+              <RotateCcw className={`h-3 w-3 ${isResetting ? 'animate-spin' : ''}`} />
+              {isExhausted && <span className="font-display text-[9px] font-extrabold">СБРОС</span>}
+            </button>
+          )}
+
           <button
             onClick={() => {
               sfx.playWarn();
+              setConfirmReset(false);
               setConfirmDelete((v) => !v);
             }}
             onMouseEnter={() => {

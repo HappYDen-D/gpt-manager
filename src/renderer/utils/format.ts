@@ -1,4 +1,4 @@
-import type { PlanType, QuotaWindow } from '../../shared/types';
+import type { PlanType, QuotaSnapshot, QuotaWindow } from '../../shared/types';
 
 export function maskEmail(email: string, privacyMode: boolean): string {
   if (!privacyMode) return email;
@@ -113,4 +113,50 @@ export function getPlanBadgeStyle(plan: PlanType): { label: string; bg: string; 
         border: 'rgba(138, 138, 163, 0.25)',
       };
   }
+}
+
+export function getResetCreditsCount(quota: QuotaSnapshot | null | undefined): number {
+  const rc = quota?.resetCredits;
+  if (!rc) return 0;
+  if (typeof rc.availableCount === 'number' && Number.isFinite(rc.availableCount)) {
+    return Math.max(0, rc.availableCount);
+  }
+  return rc.credits?.filter((c) => c.status === 'available').length ?? 0;
+}
+
+export function getNearestResetCreditExpiry(quota: QuotaSnapshot | null | undefined): number | null {
+  const list = quota?.resetCredits?.credits;
+  if (!list || list.length === 0) return null;
+  const exp = list
+    .filter((c) => c.status === 'available' && typeof c.expiresAt === 'number' && c.expiresAt > 0)
+    .map((c) => c.expiresAt as number)
+    .sort((a, b) => a - b);
+  return exp[0] ?? null;
+}
+
+export function isResetCreditExpiringSoon(
+  quota: QuotaSnapshot | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  const exp = getNearestResetCreditExpiry(quota);
+  if (!exp) return false;
+  const leftSec = exp - nowMs / 1000;
+  return leftSec > 0 && leftSec <= 48 * 3600;
+}
+
+export function formatResetCreditTooltip(
+  quota: QuotaSnapshot | null | undefined,
+  nowMs = Date.now()
+): string {
+  const count = getResetCreditsCount(quota);
+  if (count <= 0) return '';
+  const parts: string[] = [`Доступно сбросов лимита: ${count}`];
+  const first = quota?.resetCredits?.credits?.find((c) => c.status === 'available');
+  if (first?.title) parts.push(first.title);
+  if (first?.description) parts.push(first.description);
+  const nearestExp = getNearestResetCreditExpiry(quota);
+  if (nearestExp) {
+    parts.push(`Ближайший сгорает через ${formatResetCountdown(nearestExp, nowMs)} (${formatResetClock(nearestExp)})`);
+  }
+  return parts.join('\n');
 }

@@ -58,4 +58,44 @@ describe('quota-parser', () => {
     });
     expect(isQuotaExhausted(blocked)).toBe(true);
   });
+
+  it('parses rateLimitResetCredits with details and count-only payloads', () => {
+    const withDetails = parseRateLimitsRpcResult({
+      ordinaryUsageAllowed: false,
+      rateLimits: {
+        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1797189590 },
+      },
+      rateLimitResetCredits: {
+        availableCount: 2,
+        credits: [
+          {
+            id: 'rc_1',
+            resetType: 'codexRateLimits',
+            status: 'available',
+            grantedAt: 1797000000,
+            expiresAt: 1799000000,
+            title: 'Бонусный сброс',
+            description: 'Обнуляет окно Codex',
+          },
+        ],
+      },
+    });
+    expect(withDetails.resetCredits?.availableCount).toBe(2);
+    expect(withDetails.resetCredits?.credits).toHaveLength(1);
+    expect(withDetails.resetCredits?.credits?.[0].id).toBe('rc_1');
+    expect(withDetails.resetCredits?.credits?.[0].expiresAt).toBe(1799000000);
+
+    const countOnly = parseRateLimitsRpcResult({
+      ordinaryUsageAllowed: true,
+      rateLimits: {
+        primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 1797189590 },
+      },
+      rateLimitResetCredits: {
+        availableCount: 3,
+        credits: null,
+      },
+    });
+    expect(countOnly.resetCredits?.availableCount).toBe(3);
+    expect(countOnly.resetCredits?.credits).toBeNull();
+  });
 });

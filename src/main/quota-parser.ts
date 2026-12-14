@@ -1,4 +1,11 @@
-import type { CreditsInfo, ExtraLimit, QuotaSnapshot, QuotaWindow } from '../shared/types';
+import type {
+  CreditsInfo,
+  ExtraLimit,
+  QuotaSnapshot,
+  QuotaWindow,
+  ResetCreditItem,
+  ResetCreditsInfo,
+} from '../shared/types';
 import { normalizePlanType } from './jwt';
 
 function clampPercent(n: unknown): number {
@@ -35,6 +42,44 @@ function parseCredits(raw: unknown): CreditsInfo | null {
   };
 }
 
+function normalizeResetCreditStatus(raw: unknown): ResetCreditItem['status'] {
+  if (raw === 'available' || raw === 'redeeming' || raw === 'redeemed') return raw;
+  return 'unknown';
+}
+
+function parseResetCredits(raw: unknown): ResetCreditsInfo | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const countRaw =
+    typeof r.availableCount === 'number'
+      ? r.availableCount
+      : typeof r.availableCount === 'string'
+      ? Number(r.availableCount)
+      : NaN;
+  const availableCount = Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : 0;
+
+  let credits: ResetCreditItem[] | null = null;
+  if (Array.isArray(r.credits)) {
+    credits = r.credits
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item) => ({
+        id: typeof item.id === 'string' ? item.id : '',
+        resetType: typeof item.resetType === 'string' ? item.resetType : 'codexRateLimits',
+        status: normalizeResetCreditStatus(item.status),
+        grantedAt: typeof item.grantedAt === 'number' && Number.isFinite(item.grantedAt) ? item.grantedAt : null,
+        expiresAt: typeof item.expiresAt === 'number' && Number.isFinite(item.expiresAt) ? item.expiresAt : null,
+        title: typeof item.title === 'string' ? item.title : null,
+        description: typeof item.description === 'string' ? item.description : null,
+      }))
+      .filter((item) => item.id.length > 0);
+  }
+
+  return {
+    availableCount,
+    credits,
+  };
+}
+
 export function parseRateLimitsRpcResult(result: unknown, fetchedAt = Date.now()): QuotaSnapshot {
   const root = (result && typeof result === 'object' ? result : {}) as Record<string, unknown>;
   const rl = (root.rateLimits && typeof root.rateLimits === 'object'
@@ -44,6 +89,7 @@ export function parseRateLimitsRpcResult(result: unknown, fetchedAt = Date.now()
   const primary = parseWindow(rl.primary);
   const secondary = parseWindow(rl.secondary);
   const credits = parseCredits(rl.credits);
+  const resetCredits = parseResetCredits(root.rateLimitResetCredits);
   const planType = normalizePlanType(rl.planType);
 
   const extraLimits: ExtraLimit[] = [];
@@ -72,6 +118,7 @@ export function parseRateLimitsRpcResult(result: unknown, fetchedAt = Date.now()
     secondary,
     extraLimits,
     credits,
+    resetCredits,
   };
 }
 

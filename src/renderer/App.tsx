@@ -333,7 +333,7 @@ export const App: React.FC = () => {
               </strong>
             </span>
           )}
-          <span className="text-[#4F4F66]">v2.0.1</span>
+          <span className="text-[#4F4F66]">v2.1.0</span>
         </div>
       </footer>
 

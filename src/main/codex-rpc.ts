@@ -4,11 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
-import type { QuotaSnapshot } from '../shared/types';
+import type { QuotaSnapshot, ResetCreditOutcome } from '../shared/types';
 import { parseRateLimitsRpcResult } from './quota-parser';
 
 export interface ProbeQuotaResult {
   quota: QuotaSnapshot;
+  updatedAuthJson: string | null;
+}
+
+export interface ConsumeResetCreditRpcResult {
+  outcome: ResetCreditOutcome;
   updatedAuthJson: string | null;
 }
 
@@ -52,11 +57,13 @@ export function restartCodexDaemon(): Promise<boolean> {
   });
 }
 
-export async function probeAccountQuota(
+async function runIsolatedCodexRpc(
   rawAuthJson: string,
+  method: string,
+  params: Record<string, unknown>,
   timeoutMs = 20000
-): Promise<ProbeQuotaResult> {
-  const tempDir = path.join(os.tmpdir(), `gpt-mgr-probe-${crypto.randomUUID()}`);
+): Promise<{ result: unknown; updatedAuthJson: string | null }> {
+  const tempDir = path.join(os.tmpdir(), `gpt-mgr-rpc-${crypto.randomUUID()}`);
   fs.mkdirSync(tempDir, { recursive: true });
   const tempAuthPath = path.join(tempDir, 'auth.json');
   fs.writeFileSync(tempAuthPath, rawAuthJson, 'utf8');
@@ -86,7 +93,7 @@ export async function probeAccountQuota(
       };
 
       const timer = setTimeout(() => {
-        finish(() => reject(new Error('Таймаут опроса лимитов Codex (20с)')));
+        finish(() => reject(new Error('Таймаут запроса к Codex app-server (20с)')));
       }, timeoutMs);
 
       const send = (msg: Record<string, unknown>) => {
@@ -131,14 +138,14 @@ export async function probeAccountQuota(
         if (msg.id === 1 && !initDone) {
           initDone = true;
           send({ jsonrpc: '2.0', method: 'initialized', params: {} });
-          send({ jsonrpc: '2.0', id: 2, method: 'account/rateLimits/read', params: {} });
+          send({ jsonrpc: '2.0', id: 2, method, params });
           return;
         }
 
         if (msg.id === 2) {
           if (msg.error) {
             const errObj = msg.error as { message?: string; code?: number };
-            finish(() => reject(new Error(errObj.message || 'Ошибка чтения лимитов ChatGPT')));
+            finish(() => reject(new Error(errObj.message || `Ошибка RPC ${method}`)));
           } else {
             finish(() => resolve(msg.result));
           }
@@ -150,13 +157,12 @@ export async function probeAccountQuota(
         id: 1,
         method: 'initialize',
         params: {
-          clientInfo: { name: 'gpt-manager', version: '1.0.0' },
+          clientInfo: { name: 'gpt-manager', version: '2.1.0' },
           capabilities: { experimentalApi: true },
         },
       });
     });
 
-    const quota = parseRateLimitsRpcResult(result);
     let updatedAuthJson: string | null = null;
     try {
       const afterStr = fs.readFileSync(tempAuthPath, 'utf8');
@@ -167,7 +173,7 @@ export async function probeAccountQuota(
       // ignore
     }
 
-    return { quota, updatedAuthJson };
+    return { result, updatedAuthJson };
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -182,4 +188,50 @@ export async function probeAccountQuota(
       }, 1500);
     }
   }
+}
+
+export async function probeAccountQuota(
+  rawAuthJson: string,
+  timeoutMs = 20000
+): Promise<ProbeQuotaResult> {
+  const { result, updatedAuthJson } = await runIsolatedCodexRpc(
+    rawAuthJson,
+    'account/rateLimits/read',
+    {},
+    timeoutMs
+  );
+  const quota = parseRateLimitsRpcResult(result);
+  return { quota, updatedAuthJson };
+}
+
+export async function consumeAccountResetCredit(
+  rawAuthJson: string,
+  creditId?: string | null,
+  timeoutMs = 20000
+): Promise<ConsumeResetCreditRpcResult> {
+  const params: Record<string, unknown> = {
+    idempotencyKey: crypto.randomUUID(),
+  };
+  if (creditId) {
+    params.creditId = creditId;
+  }
+
+  const { result, updatedAuthJson } = await runIsolatedCodexRpc(
+    rawAuthJson,
+    'account/rateLimitResetCredit/consume',
+    params,
+    timeoutMs
+  );
+
+  const root = (result && typeof result === 'object' ? result : {}) as Record<string, unknown>;
+  const rawOutcome = root.outcome;
+  const outcome: ResetCreditOutcome =
+    rawOutcome === 'reset' ||
+    rawOutcome === 'nothingToReset' ||
+    rawOutcome === 'noCredit' ||
+    rawOutcome === 'alreadyRedeemed'
+      ? rawOutcome
+      : 'noCredit';
+
+  return { outcome, updatedAuthJson };
 }

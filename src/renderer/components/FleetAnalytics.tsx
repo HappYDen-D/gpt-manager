@@ -7,11 +7,17 @@ import {
   Flame,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Trash2,
   Zap,
 } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
-import { formatResetClock, formatResetCountdown, getQuotaColor } from '../utils/format';
+import {
+  formatResetClock,
+  formatResetCountdown,
+  getQuotaColor,
+  getResetCreditsCount,
+} from '../utils/format';
 import { COMPANIONS } from '../data/companions';
 
 interface FleetAnalyticsProps {
@@ -55,8 +61,10 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
       .sort((a, b) => (a.quota!.primary!.resetsAt! - b.quota!.primary!.resetsAt!));
 
     const nextResetAcc = resetting[0] ?? null;
+    const totalResetCredits = accounts.reduce((sum, a) => sum + getResetCreditsCount(a.quota), 0);
+    const accountsWithReset = accounts.filter((a) => getResetCreditsCount(a.quota) > 0).length;
 
-    return { total, ready, avgP, avgS, nextResetAcc };
+    return { total, ready, avgP, avgS, nextResetAcc, totalResetCredits, accountsWithReset };
   }, [accounts]);
 
   const fmtTime = (ts: number) => {
@@ -75,6 +83,8 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
         return { tag: 'SWITCH', color: '#FF2A5F', icon: <ArrowRightLeft className="h-3.5 w-3.5 text-[#FF2A5F]" /> };
       case 'added':
         return { tag: 'ADDED', color: '#00E5FF', icon: <PlusCircle className="h-3.5 w-3.5 text-[#00E5FF]" /> };
+      case 'reset_credit':
+        return { tag: 'RESET', color: '#38F2D6', icon: <RotateCcw className="h-3.5 w-3.5 text-[#38F2D6]" /> };
       case 'refresh':
         return { tag: 'SCAN', color: '#A5A5C2', icon: <RefreshCw className="h-3.5 w-3.5 text-[#A5A5C2]" /> };
       default:
@@ -91,7 +101,7 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
       className="mt-4 flex flex-col gap-4 pb-6"
     >
       {/* Fleet Charge Overview */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
           <div className="font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
             ОБЩИЙ ЗАРЯД 5Ч
@@ -119,6 +129,24 @@ export const FleetAnalytics: React.FC<FleetAnalyticsProps> = ({ nowMs }) => {
           </div>
           <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
             Средний недельный запас
+          </div>
+        </div>
+
+        <div className="clip-chamfer-sm border border-[#252538] bg-[#12121B] p-4">
+          <div className="flex items-center gap-1.5 font-mono-tech text-[10px] tracking-widest text-[#7E7E9C]">
+            <RotateCcw className="h-3 w-3 text-[#38F2D6]" />
+            СБРОСЫ ЛИМИТА
+          </div>
+          <div
+            className="mt-1.5 font-display text-2xl font-black"
+            style={{ color: stats.totalResetCredits > 0 ? '#38F2D6' : '#6C6C86' }}
+          >
+            {stats.totalResetCredits}
+          </div>
+          <div className="mt-1 font-mono-tech text-[10px] text-[#8E8EAA]">
+            {stats.totalResetCredits > 0
+              ? `На ${stats.accountsWithReset} ${stats.accountsWithReset === 1 ? 'слоте' : 'слотах'}`
+              : 'Доступных купонов нет'}
           </div>
         </div>
 

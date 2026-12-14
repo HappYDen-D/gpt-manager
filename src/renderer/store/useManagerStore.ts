@@ -6,6 +6,7 @@ import type {
   AppStateSnapshot,
   CompanionId,
   LoginSessionEvent,
+  UpdateInfo,
 } from '../../shared/types';
 import type { HoveredIntent } from '../data/companions';
 import { sfx } from '../utils/sound';
@@ -34,11 +35,13 @@ interface ManagerStore {
   daemonRunning: boolean;
   codexDesktopRunning: boolean;
   shortcutRegistered: boolean;
+  availableUpdate: UpdateInfo | null;
   activityLog: ActivityLogEntry[];
   settings: AppSettings;
 
   activeTab: 'slots' | 'fleet';
   refreshingIds: Record<string, boolean>;
+  resettingIds: Record<string, boolean>;
   isRefreshingAll: boolean;
   isRestartingDesktop: boolean;
   switchingId: string | null;
@@ -52,9 +55,11 @@ interface ManagerStore {
 
   hoveredIntent: HoveredIntent;
   companionClickCount: number;
+  companionSwapCount: number;
   pokeStreak: number;
   lastPokeAt: number;
   justSwitchedUntil: number;
+  justResetUntil: number;
   justChangedCompanionUntil: number;
   cutIn: SwitchCutInPayload | null;
   toasts: ToastMessage[];
@@ -75,6 +80,7 @@ interface ManagerStore {
   refreshOne: (id: string) => Promise<void>;
   refreshAll: () => Promise<void>;
   restartCodexDesktop: () => Promise<void>;
+  consumeResetCredit: (id: string, creditId?: string | null) => Promise<boolean>;
   switchTo: (id: string) => Promise<void>;
   smartSwitch: () => Promise<void>;
   importCurrentCodex: () => Promise<void>;
@@ -120,11 +126,13 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   daemonRunning: false,
   codexDesktopRunning: false,
   shortcutRegistered: false,
+  availableUpdate: null,
   activityLog: [],
   settings: DEFAULT_SETTINGS,
 
   activeTab: 'slots',
   refreshingIds: {},
+  resettingIds: {},
   isRefreshingAll: false,
   isRestartingDesktop: false,
   switchingId: null,
@@ -138,9 +146,11 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
 
   hoveredIntent: null,
   companionClickCount: 0,
+  companionSwapCount: 0,
   pokeStreak: 0,
   lastPokeAt: 0,
   justSwitchedUntil: 0,
+  justResetUntil: 0,
   justChangedCompanionUntil: 0,
   cutIn: null,
   toasts: [],
@@ -160,6 +170,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       daemonRunning: snap.daemonRunning,
       codexDesktopRunning: Boolean(snap.codexDesktopRunning),
       shortcutRegistered: Boolean(snap.shortcutRegistered),
+      availableUpdate: snap.availableUpdate ?? null,
       activityLog: Array.isArray(snap.activityLog) ? snap.activityLog : [],
       settings: merged,
     });
@@ -227,6 +238,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       settings: { ...s.settings, companion: id },
       pokeStreak: 0,
       justChangedCompanionUntil: until,
+      companionSwapCount: s.companionSwapCount + 1,
       companionClickCount: s.companionClickCount + 1,
     }));
     if (companionChangeTimer) clearTimeout(companionChangeTimer);
@@ -305,6 +317,46 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       }
     } finally {
       set({ isRestartingDesktop: false });
+    }
+  },
+
+  consumeResetCredit: async (id, creditId) => {
+    if (get().resettingIds[id]) return false;
+    sfx.playScan();
+    set((s) => ({ resettingIds: { ...s.resettingIds, [id]: true } }));
+    try {
+      const res = await window.gptManager.consumeResetCredit(id, creditId);
+      if (res.ok && res.account) {
+        sfx.playSwitch(true);
+        const until = Date.now() + 6500;
+        set((s) => ({
+          justResetUntil: until,
+          justChangedCompanionUntil: 0,
+          hoveredIntent: null,
+          companionClickCount: s.companionClickCount + 1,
+        }));
+        setTimeout(() => {
+          if (Date.now() >= get().justResetUntil) {
+            set({ justResetUntil: 0 });
+          }
+        }, 6600);
+        const left = res.account.quota?.resetCredits?.availableCount;
+        const details: string[] = ['Лимит обнулён'];
+        if (left != null) details.push(`осталось сбросов: ${left}`);
+        if (res.desktopRestarted) details.push('Codex Desktop перезапущен');
+        get().pushToast('success', `Сброс сработал → ${res.account.label}`, details.join(' · '));
+        return true;
+      } else {
+        sfx.playWarn();
+        get().pushToast('error', 'Сброс не применён', res.error || 'Не удалось использовать купон сброса');
+        return false;
+      }
+    } finally {
+      set((s) => {
+        const next = { ...s.resettingIds };
+        delete next[id];
+        return { resettingIds: next };
+      });
     }
   },
 

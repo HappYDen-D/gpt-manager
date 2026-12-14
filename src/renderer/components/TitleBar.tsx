@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowUpCircle,
   Eye,
   EyeOff,
   LayoutGrid,
@@ -24,6 +25,7 @@ export const TitleBar: React.FC = () => {
     codexCliVersion,
     daemonRunning,
     codexDesktopRunning,
+    availableUpdate,
     isRestartingDesktop,
     settings,
     isRefreshingAll,
@@ -109,6 +111,25 @@ export const TitleBar: React.FC = () => {
 
       {/* Right: Quick Toggles & Window Controls */}
       <div className="no-drag flex items-center gap-1.5">
+        {availableUpdate && (
+          <button
+            onClick={() => {
+              sfx.playClick();
+              void window.gptManager.openExternal(availableUpdate.releaseUrl);
+            }}
+            onMouseEnter={() => {
+              sfx.playHover();
+              setHoveredIntent({ kind: 'update_btn', version: availableUpdate.latestVersion });
+            }}
+            onMouseLeave={() => setHoveredIntent(null)}
+            title={`Доступна новая версия GPT Manager v${availableUpdate.latestVersion} — открыть страницу релиза на GitHub`}
+            className="clip-chamfer-sm flex h-7 items-center gap-1.5 border border-[#C8FF2E]/60 bg-[#C8FF2E]/14 px-2.5 font-mono-tech text-[10px] font-bold text-[#C8FF2E] shadow-[0_0_14px_rgba(200,255,46,0.2)] transition hover:bg-[#C8FF2E] hover:text-[#09090D] cursor-pointer"
+          >
+            <ArrowUpCircle className="h-3.5 w-3.5" />
+            <span>ОБНОВА v{availableUpdate.latestVersion}</span>
+          </button>
+        )}
+
         <button
           onClick={() => void refreshAll()}
           onMouseEnter={() => {

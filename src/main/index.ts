@@ -14,12 +14,15 @@ import type {
   AccountProfile,
   AppSettings,
   AppStateSnapshot,
+  ConsumeResetCreditResult,
   LoginSessionEvent,
   RefreshProgressEvent,
   SwitchResult,
+  UpdateInfo,
 } from '../shared/types';
 import { AccountVault } from './vault';
 import {
+  consumeAccountResetCredit,
   getCodexVersion,
   isCodexDaemonRunning,
   probeAccountQuota,
@@ -32,6 +35,7 @@ import {
 } from './codex-login';
 import { atomicWriteAuthFile, pickBestAccount } from './switcher';
 import { isCodexDesktopRunning, restartCodexDesktop } from './codex-desktop';
+import { checkForGithubUpdate } from './updater';
 import { isQuotaExhausted } from './quota-parser';
 import { revealWindow, TrayController } from './tray';
 
@@ -43,6 +47,7 @@ let codexVersionCache: string | null = null;
 let daemonRunningCache = false;
 let codexDesktopRunningCache = false;
 let shortcutRegisteredCache = false;
+let availableUpdateCache: UpdateInfo | null = null;
 let autoRefreshTimer: NodeJS.Timeout | null = null;
 
 const isDev = !app.isPackaged;
@@ -67,6 +72,7 @@ function buildStateSnapshot(): AppStateSnapshot {
     daemonRunning: daemonRunningCache,
     codexDesktopRunning: codexDesktopRunningCache,
     shortcutRegistered: shortcutRegisteredCache,
+    availableUpdate: availableUpdateCache,
     activityLog: vault.listActivityLog(),
     settings,
   };
@@ -312,6 +318,88 @@ async function performSmartSwitch(fromGlobalHotkey = false): Promise<SwitchResul
   return performSwitchAccount(best.id, true, fromGlobalHotkey);
 }
 
+async function performConsumeResetCredit(
+  accountId: string,
+  creditId?: string | null
+): Promise<ConsumeResetCreditResult> {
+  const account = vault.getAccount(accountId);
+  if (!account) {
+    return { ok: false, error: 'Аккаунт не найден' };
+  }
+
+  const liveActiveId = vault.detectLiveActiveAccountId();
+  if (liveActiveId === accountId) {
+    vault.syncLiveCodexAccount(true);
+  }
+
+  const rawAuth = vault.getRawAuthJson(accountId);
+  if (!rawAuth) {
+    return { ok: false, error: 'Токены аккаунта отсутствуют — авторизуйся заново' };
+  }
+
+  try {
+    const { outcome, updatedAuthJson } = await consumeAccountResetCredit(rawAuth, creditId);
+    if (updatedAuthJson) {
+      vault.updateRawAuthJsonIfValid(accountId, updatedAuthJson);
+      if (liveActiveId === accountId) {
+        try {
+          atomicWriteAuthFile(vault.getLiveAuthPath(), updatedAuthJson);
+        } catch {
+          // ignore live write error
+        }
+      }
+    }
+
+    if (outcome !== 'reset') {
+      const outcomeMsg: Record<typeof outcome, string> = {
+        nothingToReset: 'Лимиты этого слота сейчас не требуют сброса',
+        noCredit: 'На этом аккаунте нет доступных сбросов лимита',
+        alreadyRedeemed: 'Этот купон сброса уже был использован',
+      };
+      // Refresh quota anyway so UI count stays in sync
+      const refreshed = await refreshSingleAccount(accountId);
+      return {
+        ok: false,
+        outcome,
+        account: refreshed.account ?? vault.getAccount(accountId) ?? account,
+        error: outcomeMsg[outcome],
+      };
+    }
+
+    const refreshed = await refreshSingleAccount(accountId);
+    let desktopRestarted = false;
+    if (liveActiveId === accountId && vault.getSettings().restartCodexDesktopOnSwitch) {
+      const desktopRes = await restartCodexDesktop(false);
+      desktopRestarted = desktopRes.restarted;
+      codexDesktopRunningCache = desktopRes.restarted || (await isCodexDesktopRunning());
+    }
+
+    const latest = refreshed.account ?? vault.getAccount(accountId) ?? account;
+    const leftCount = latest.quota?.resetCredits?.availableCount;
+    const leftText = leftCount != null ? ` · осталось сбросов: ${leftCount}` : '';
+    const restartText = desktopRestarted ? ' · Codex Desktop перезапущен' : '';
+
+    vault.appendLog(
+      'reset_credit',
+      `Использован сброс лимита${leftText}${restartText}`,
+      latest.label
+    );
+    broadcastState();
+
+    return {
+      ok: true,
+      outcome: 'reset',
+      account: latest,
+      desktopRestarted,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    vault.appendLog('error', `Ошибка сброса лимита: ${msg}`, account.label);
+    broadcastState();
+    return { ok: false, error: msg };
+  }
+}
+
 function scheduleAutoRefresh(): void {
   if (autoRefreshTimer) {
     clearInterval(autoRefreshTimer);
@@ -450,6 +538,9 @@ function registerIpc(): void {
   ipcMain.handle('accounts:refreshAll', () => refreshAllAccounts());
   ipcMain.handle('accounts:switch', (_e, accountId: string) => performSwitchAccount(accountId, false, false));
   ipcMain.handle('accounts:smartSwitch', () => performSmartSwitch(false));
+  ipcMain.handle('accounts:consumeResetCredit', (_e, accountId: string, creditId?: string | null) =>
+    performConsumeResetCredit(accountId, creditId)
+  );
 
   ipcMain.handle(
     'accounts:updateMeta',
@@ -538,6 +629,16 @@ if (!gotLock) {
         void refreshSingleAccount(synced.id);
       }, 800);
     }
+
+    // Одноразовая тихая проверка обновлений на GitHub при старте (без спама и таймеров)
+    setTimeout(() => {
+      void checkForGithubUpdate(app.getVersion()).then((info) => {
+        if (info) {
+          availableUpdateCache = info;
+          broadcastState();
+        }
+      });
+    }, 3200);
   });
 
   app.on('before-quit', () => {

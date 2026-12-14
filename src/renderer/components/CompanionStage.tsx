@@ -11,6 +11,7 @@ import {
   getMoodHudMeta,
 } from '../data/companions';
 import { sfx } from '../utils/sound';
+import { getResetCreditsCount } from '../utils/format';
 
 const EQ_HEIGHTS = [38, 72, 54, 92, 60, 84, 42, 96, 68, 50, 78, 44];
 
@@ -20,6 +21,14 @@ interface SparkParticle {
   y: number;
   dx: number;
   dy: number;
+  color: string;
+}
+
+interface FloatingTag {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
   color: string;
 }
 
@@ -34,8 +43,10 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
     isRefreshingAll,
     refreshingIds,
     justSwitchedUntil,
+    justResetUntil,
     justChangedCompanionUntil,
     companionClickCount,
+    companionSwapCount,
     pokeStreak,
     hoveredIntent,
     switchingId,
@@ -50,6 +61,7 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [sparks, setSparks] = useState<SparkParticle[]>([]);
+  const [floatingTags, setFloatingTags] = useState<FloatingTag[]>([]);
 
   const comp = COMPANIONS[settings.companion];
 
@@ -71,6 +83,7 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
 
   const isAnyRefreshing = isRefreshingAll || Object.keys(refreshingIds).length > 0;
   const justSwitched = justSwitchedUntil > Date.now();
+  const justReset = justResetUntil > Date.now();
   const justChangedCompanion = justChangedCompanionUntil > Date.now();
 
   const ctx = useMemo(
@@ -80,10 +93,13 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
       activeAccount,
       isRefreshing: isAnyRefreshing,
       justSwitched,
+      justReset,
       justChangedCompanion,
+      companionSwapCount,
       privacyMode: settings.privacyMode,
       hoveredIntent,
       pokeStreak,
+      hourOfDay: new Date().getHours(),
     }),
     [
       settings.companion,
@@ -91,7 +107,9 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
       activeAccount,
       isAnyRefreshing,
       justSwitched,
+      justReset,
       justChangedCompanion,
+      companionSwapCount,
       settings.privacyMode,
       hoveredIntent,
       pokeStreak,
@@ -121,6 +139,11 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
     return Math.round(sum / withQ.length);
   }, [accounts]);
 
+  const totalResetCredits = useMemo(
+    () => accounts.reduce((sum, a) => sum + getResetCreditsCount(a.quota), 0),
+    [accounts]
+  );
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (settings.reducedMotion || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
@@ -138,14 +161,16 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
   };
 
   const handlePoke = (e: React.MouseEvent<HTMLDivElement>) => {
+    const nextStreak = pokeStreak + 1;
     pokeCompanion();
     if (settings.reducedMotion || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const batch = Array.from({ length: 8 }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-      const dist = 32 + Math.random() * 32;
+    const sparkCount = nextStreak >= 5 ? 14 : 8;
+    const batch = Array.from({ length: sparkCount }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / sparkCount + Math.random() * 0.4;
+      const dist = (nextStreak >= 5 ? 44 : 32) + Math.random() * 34;
       return {
         id: Date.now() + i + Math.random(),
         x,
@@ -155,11 +180,28 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
         color: i % 2 === 0 ? comp.accent : comp.secondary,
       };
     });
-    setSparks((prev) => [...prev.slice(-16), ...batch]);
+    setSparks((prev) => [...prev.slice(-18), ...batch]);
     setTimeout(() => {
       const ids = new Set(batch.map((b) => b.id));
       setSparks((prev) => prev.filter((p) => !ids.has(p.id)));
     }, 580);
+
+    const serenTags = ['☕', '...', '✦', 'zzz', 'hm?'];
+    const miraTags = ['⚡', '!?', '★', 'gg!', 'хей!'];
+    const tagText =
+      nextStreak >= 5
+        ? `${nextStreak}× ${settings.companion === 'seren' ? '☕' : '⚡'}`
+        : (settings.companion === 'seren' ? serenTags : miraTags)[
+            (companionClickCount + nextStreak) % 5
+          ];
+    const tagId = Date.now() + Math.random();
+    setFloatingTags((prev) => [
+      ...prev.slice(-4),
+      { id: tagId, x, y: Math.max(40, y - 16), text: tagText, color: comp.accent },
+    ]);
+    setTimeout(() => {
+      setFloatingTags((prev) => prev.filter((t) => t.id !== tagId));
+    }, 760);
   };
 
   const prettyShortcut = (settings.globalShortcut || '').replace('CommandOrControl', 'Ctrl');
@@ -296,6 +338,20 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
           />
         ))}
 
+        {/* Floating click reaction tags */}
+        {floatingTags.map((t) => (
+          <motion.span
+            key={t.id}
+            initial={{ x: t.x - 10, y: t.y, opacity: 0, scale: 0.7 }}
+            animate={{ x: t.x - 10, y: t.y - 38, opacity: [0, 1, 0], scale: 1.05 }}
+            transition={{ duration: 0.72, ease: 'easeOut' }}
+            style={{ color: t.color, textShadow: `0 0 10px ${t.color}AA` }}
+            className="pointer-events-none absolute left-0 top-0 z-30 select-none font-mono-tech text-xs font-extrabold"
+          >
+            {t.text}
+          </motion.span>
+        ))}
+
         {/* Character Sprite with instant crossfade + living breath */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -370,10 +426,21 @@ export const CompanionStage: React.FC<CompanionStageProps> = ({ activeAccount })
             </div>
           </div>
           <div className="rounded-xs border border-[#222234] bg-[#11111A] px-2.5 py-1.5 text-center">
-            <div className="font-mono-tech text-[9px] text-[#7A7A96]">СР. 5Ч</div>
-            <div className="mt-0.5 font-display text-sm font-extrabold text-[#FFB800]">
-              {avgPrimary != null ? `${avgPrimary}%` : '—'}
+            <div className="font-mono-tech text-[9px] text-[#7A7A96]">
+              {totalResetCredits > 0 ? 'СБРОСЫ' : 'СР. 5Ч'}
             </div>
+            {totalResetCredits > 0 ? (
+              <div
+                title={`Доступно сбросов лимита по всем слотам: ${totalResetCredits} · Средний 5ч запас: ${avgPrimary ?? '—'}%`}
+                className="mt-0.5 font-display text-sm font-extrabold text-[#38F2D6]"
+              >
+                ↻ {totalResetCredits}
+              </div>
+            ) : (
+              <div className="mt-0.5 font-display text-sm font-extrabold text-[#FFB800]">
+                {avgPrimary != null ? `${avgPrimary}%` : '—'}
+              </div>
+            )}
           </div>
         </div>
 

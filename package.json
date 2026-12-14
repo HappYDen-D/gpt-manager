@@ -1,6 +1,6 @@
 {
   "name": "gpt-manager",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "GPT Manager — Stylish multi-account ChatGPT & Codex CLI quota tracker and 1-click switcher with Seren & Mira",
   "main": "dist-electron/main/index.js",
   "author": "HappyDen",

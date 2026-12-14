@@ -57,7 +57,7 @@ export const SettingsDrawer: React.FC = () => {
                     className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
                     style={{ color: comp.accent }}
                   >
-                    SYSTEM CONFIG // v2.0.1
+                    SYSTEM CONFIG // v2.1.0
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>

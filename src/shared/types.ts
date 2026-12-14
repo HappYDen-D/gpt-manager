@@ -39,6 +39,21 @@ export interface CreditsInfo {
   balance: string | null;
 }
 
+export interface ResetCreditItem {
+  id: string;
+  resetType: string;
+  status: 'available' | 'redeeming' | 'redeemed' | 'unknown';
+  grantedAt: number | null;
+  expiresAt: number | null;
+  title: string | null;
+  description: string | null;
+}
+
+export interface ResetCreditsInfo {
+  availableCount: number;
+  credits: ResetCreditItem[] | null;
+}
+
 export interface QuotaSnapshot {
   fetchedAt: number;
   planType: PlanType;
@@ -49,6 +64,7 @@ export interface QuotaSnapshot {
   secondary: QuotaWindow | null;
   extraLimits: ExtraLimit[];
   credits: CreditsInfo | null;
+  resetCredits?: ResetCreditsInfo | null;
 }
 
 export interface AccountProfile {
@@ -73,7 +89,7 @@ export interface AccountProfile {
 export interface ActivityLogEntry {
   id: string;
   ts: number;
-  kind: 'switch' | 'smart_switch' | 'added' | 'refresh' | 'error';
+  kind: 'switch' | 'smart_switch' | 'added' | 'refresh' | 'reset_credit' | 'error';
   accountLabel?: string;
   detail: string;
 }
@@ -95,6 +111,16 @@ export interface AppSettings {
   notifyOnGlobalSwitch: boolean;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  releaseName: string;
+  releaseUrl: string;
+  portableUrl: string | null;
+  setupUrl: string | null;
+  publishedAt: string | null;
+}
+
 export interface AppStateSnapshot {
   accounts: AccountProfile[];
   activeAccountId: string | null;
@@ -102,6 +128,7 @@ export interface AppStateSnapshot {
   daemonRunning: boolean;
   codexDesktopRunning: boolean;
   shortcutRegistered: boolean;
+  availableUpdate: UpdateInfo | null;
   activityLog: ActivityLogEntry[];
   settings: AppSettings;
 }
@@ -132,9 +159,20 @@ export interface SwitchResult {
   error?: string;
 }
 
+export type ResetCreditOutcome = 'reset' | 'nothingToReset' | 'noCredit' | 'alreadyRedeemed';
+
+export interface ConsumeResetCreditResult {
+  ok: boolean;
+  outcome?: ResetCreditOutcome;
+  account?: AccountProfile;
+  desktopRestarted?: boolean;
+  error?: string;
+}
+
 export interface GptManagerApi {
   getState: () => Promise<AppStateSnapshot>;
   restartCodexDesktop: () => Promise<{ ok: boolean; restarted: boolean; error?: string }>;
+  consumeResetCredit: (accountId: string, creditId?: string | null) => Promise<ConsumeResetCreditResult>;
   importCurrentCodex: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   importAuthFile: () => Promise<{ ok: boolean; account?: AccountProfile; error?: string }>;
   startLogin: (mode: 'oauth' | 'device') => Promise<{ sessionId: string }>;
