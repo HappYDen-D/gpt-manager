@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Keyboard, ShieldCheck, Volume2, X } from 'lucide-react';
+import { FileCode2, Keyboard, ShieldCheck, Terminal, Volume2, X } from 'lucide-react';
 import { useManagerStore } from '../store/useManagerStore';
 import { sfx } from '../utils/sound';
 import { COMPANIONS } from '../data/companions';
@@ -17,19 +17,35 @@ export const SettingsDrawer: React.FC = () => {
   const {
     settingsOpen,
     settings,
+    cliBridge,
+    isTogglingCliSplit,
     shortcutRegistered,
     setSettingsOpen,
     selectCompanion,
     updateSettings,
+    toggleCliSplit,
+    openCliConfig,
     pushToast,
   } = useManagerStore();
   const [codexPathDraft, setCodexPathDraft] = useState(settings.codexHomeOverride);
+  const [cliCodexPathDraft, setCliCodexPathDraft] = useState(settings.cliCodexHomeOverride);
   const comp = COMPANIONS[settings.companion];
+
+  useEffect(() => {
+    setCodexPathDraft(settings.codexHomeOverride);
+    setCliCodexPathDraft(settings.cliCodexHomeOverride);
+  }, [settings.codexHomeOverride, settings.cliCodexHomeOverride, settingsOpen]);
 
   const saveCodexPath = async () => {
     sfx.playClick();
     await updateSettings({ codexHomeOverride: codexPathDraft.trim() });
     pushToast('success', 'Путь CODEX_HOME обновлён');
+  };
+
+  const saveCliCodexPath = async () => {
+    sfx.playClick();
+    await updateSettings({ cliCodexHomeOverride: cliCodexPathDraft.trim() });
+    pushToast('success', 'Папка CLI CODEX_HOME обновлена');
   };
 
   return (
@@ -57,7 +73,7 @@ export const SettingsDrawer: React.FC = () => {
                     className="font-mono-tech text-[10px] font-bold tracking-[0.2em]"
                     style={{ color: comp.accent }}
                   >
-                    SYSTEM CONFIG // v2.3.1
+                    SYSTEM CONFIG // v2.4.0
                   </div>
                   <h2 className="mt-0.5 font-display text-lg font-extrabold text-white">Настройки</h2>
                 </div>
@@ -282,6 +298,89 @@ export const SettingsDrawer: React.FC = () => {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Split APP / CLI (CMD) Mode */}
+              <div className="rounded-xs border border-[#38BDF8]/30 bg-[#0D141F] p-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="h-4 w-4 text-[#38BDF8]" />
+                    <span className="text-xs font-semibold text-white">
+                      Разделение APP / CLI (CMD)
+                    </span>
+                  </div>
+                  <button
+                    disabled={isTogglingCliSplit}
+                    onClick={() => void toggleCliSplit(!settings.cliSplitEnabled)}
+                    style={settings.cliSplitEnabled ? { backgroundColor: '#38BDF8' } : undefined}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 cursor-pointer ${
+                      settings.cliSplitEnabled ? '' : 'bg-[#2A2A3F]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                        settings.cliSplitEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="mt-1.5 text-[11px] leading-relaxed text-[#9AB0C9]">
+                  В Codex App остаётся один аккаунт (оркестрант), а <code className="text-[#E2F1FF]">codex</code> в CMD/PowerShell работает через отдельный слот. Перехват живёт <strong className="text-white">только пока GPT Manager запущен</strong> — при закрытии или удалении программы <code className="text-[#E2F1FF]">codex</code> мгновенно возвращается на обычный <code className="text-[#E2F1FF]">~/.codex</code>.
+                </div>
+
+                {settings.cliSplitEnabled && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
+                      <span
+                        className={`rounded-xs px-1.5 py-0.5 font-bold ${
+                          cliBridge?.pipeActive
+                            ? 'bg-[#34D399]/15 text-[#34D399]'
+                            : 'bg-[#F59E0B]/15 text-[#FCD34D]'
+                        }`}
+                      >
+                        PIPE: {cliBridge?.pipeActive ? 'LIVE' : 'OFF'}
+                      </span>
+                      <span
+                        className={`rounded-xs px-1.5 py-0.5 font-bold ${
+                          cliBridge?.inUserPath
+                            ? 'bg-[#38BDF8]/15 text-[#7DD3FC]'
+                            : 'bg-[#F59E0B]/15 text-[#FCD34D]'
+                        }`}
+                      >
+                        PATH: {cliBridge?.inUserPath ? 'OK' : 'CHECK'}
+                      </span>
+                      <button
+                        onClick={() => void openCliConfig()}
+                        className="ml-auto inline-flex items-center gap-1 rounded-xs border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-[#7DD3FC] hover:bg-[#38BDF8]/20 cursor-pointer"
+                      >
+                        <FileCode2 className="h-3 w-3" />
+                        Открыть CLI config.toml
+                      </button>
+                    </div>
+
+                    {cliBridge?.lastError && (
+                      <div className="rounded-xs bg-[#F43F5E]/15 px-2 py-1 font-mono-tech text-[11px] text-[#FDA4AF]">
+                        ⚠ {cliBridge.lastError}
+                      </div>
+                    )}
+
+                    <div className="mt-1 flex gap-2">
+                      <input
+                        value={cliCodexPathDraft}
+                        onChange={(e) => setCliCodexPathDraft(e.target.value)}
+                        placeholder="CLI home (по умолчанию %USERPROFILE%\.codex-cli)"
+                        className="flex-1 rounded-xs border border-[#2A3348] bg-[#090D16] px-2.5 py-1.5 font-mono-tech text-[11px] text-white outline-none focus:border-[#38BDF8]"
+                      />
+                      <button
+                        onClick={() => void saveCliCodexPath()}
+                        className="rounded-xs bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#38BDF8] hover:text-[#06131D] cursor-pointer"
+                      >
+                        ОК
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Custom CODEX_HOME */}

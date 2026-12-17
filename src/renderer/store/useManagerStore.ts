@@ -4,6 +4,7 @@ import type {
   ActivityLogEntry,
   AppSettings,
   AppStateSnapshot,
+  CliBridgeStatus,
   CompanionId,
   LoginSessionEvent,
   UpdateDownloadProgress,
@@ -26,12 +27,15 @@ export interface SwitchCutInPayload {
   email: string;
   remainingPrimary: number | null;
   overdrive: boolean;
+  channel?: 'app' | 'cli';
 }
 
 interface ManagerStore {
   initialized: boolean;
   accounts: AccountProfile[];
   activeAccountId: string | null;
+  cliActiveAccountId: string | null;
+  cliBridge: CliBridgeStatus | null;
   codexCliVersion: string | null;
   daemonRunning: boolean;
   codexDesktopRunning: boolean;
@@ -45,6 +49,7 @@ interface ManagerStore {
   resettingIds: Record<string, boolean>;
   isRefreshingAll: boolean;
   isRestartingDesktop: boolean;
+  isTogglingCliSplit: boolean;
   switchingId: string | null;
 
   searchQuery: string;
@@ -89,6 +94,10 @@ interface ManagerStore {
   consumeResetCredit: (id: string, creditId?: string | null) => Promise<boolean>;
   switchTo: (id: string) => Promise<void>;
   smartSwitch: () => Promise<void>;
+  switchCliTo: (id: string) => Promise<void>;
+  smartSwitchCli: () => Promise<void>;
+  toggleCliSplit: (enabled: boolean) => Promise<void>;
+  openCliConfig: () => Promise<void>;
   importCurrentCodex: () => Promise<void>;
   importAuthFile: () => Promise<void>;
   updateMeta: (
@@ -113,6 +122,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   restartCodexDesktopOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
+  cliSplitEnabled: false,
+  cliCodexHomeOverride: '',
   soundEnabled: true,
   soundVolume: 0.45,
   globalShortcut: 'CommandOrControl+Alt+S',
@@ -128,6 +139,8 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   initialized: false,
   accounts: [],
   activeAccountId: null,
+  cliActiveAccountId: null,
+  cliBridge: null,
   codexCliVersion: null,
   daemonRunning: false,
   codexDesktopRunning: false,
@@ -141,6 +154,7 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
   resettingIds: {},
   isRefreshingAll: false,
   isRestartingDesktop: false,
+  isTogglingCliSplit: false,
   switchingId: null,
 
   searchQuery: '',
@@ -174,6 +188,8 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       initialized: true,
       accounts: snap.accounts,
       activeAccountId: snap.activeAccountId,
+      cliActiveAccountId: snap.cliActiveAccountId ?? null,
+      cliBridge: snap.cliBridge ?? null,
       codexCliVersion: snap.codexCliVersion,
       daemonRunning: snap.daemonRunning,
       codexDesktopRunning: Boolean(snap.codexDesktopRunning),
@@ -490,6 +506,140 @@ export const useManagerStore = create<ManagerStore>((set, get) => ({
       }
     } finally {
       set({ switchingId: null });
+    }
+  },
+
+  switchCliTo: async (id) => {
+    set({ switchingId: `cli:${id}` });
+    try {
+      const res = await window.gptManager.switchCliAccount(id);
+      if (res.ok && res.account) {
+        sfx.playSwitch(false);
+        const now = Date.now();
+        const cid = ++cutInSeq;
+        const comp = get().settings.companion;
+        set({
+          cliActiveAccountId: res.cliActiveAccountId ?? id,
+          justSwitchedUntil: now + 4500,
+          justChangedCompanionUntil: 0,
+          companionClickCount: get().companionClickCount + 1,
+          hoveredIntent: null,
+          cutIn: get().settings.reducedMotion
+            ? null
+            : {
+                id: cid,
+                companion: comp,
+                label: res.account.label,
+                email: res.account.email,
+                remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,
+                overdrive: false,
+                channel: 'cli',
+              },
+        });
+        setTimeout(() => {
+          if (get().cutIn?.id === cid) set({ cutIn: null });
+        }, 720);
+        setTimeout(() => {
+          if (Date.now() >= get().justSwitchedUntil) {
+            set({ justSwitchedUntil: 0 });
+          }
+        }, 4600);
+
+        get().pushToast(
+          'success',
+          `CLI / CMD → ${res.account.label}`,
+          'Codex App не перезапускался · новые вызовы codex в терминале уже на этом слоте'
+        );
+      } else {
+        sfx.playWarn();
+        get().pushToast('error', 'Ошибка свитча CLI', res.error || 'Неизвестная ошибка');
+      }
+    } finally {
+      set({ switchingId: null });
+    }
+  },
+
+  smartSwitchCli: async () => {
+    set({ switchingId: '__smart_cli__' });
+    try {
+      const res = await window.gptManager.smartSwitchCli();
+      if (res.ok && res.account) {
+        sfx.playSwitch(true);
+        const now = Date.now();
+        const cid = ++cutInSeq;
+        const comp = get().settings.companion;
+        set({
+          cliActiveAccountId: res.cliActiveAccountId ?? res.account.id,
+          justSwitchedUntil: now + 4500,
+          justChangedCompanionUntil: 0,
+          companionClickCount: get().companionClickCount + 1,
+          hoveredIntent: null,
+          cutIn: get().settings.reducedMotion
+            ? null
+            : {
+                id: cid,
+                companion: comp,
+                label: res.account.label,
+                email: res.account.email,
+                remainingPrimary: res.account.quota?.primary?.remainingPercent ?? null,
+                overdrive: true,
+                channel: 'cli',
+              },
+        });
+        setTimeout(() => {
+          if (get().cutIn?.id === cid) set({ cutIn: null });
+        }, 780);
+        get().pushToast(
+          'success',
+          `Авто-свитч CLI → ${res.account.label}`,
+          'Выбран лучший слот для исполнителей · Codex App не затронут'
+        );
+      } else {
+        sfx.playWarn();
+        get().pushToast('error', 'Авто-свитч CLI невозможен', res.error || 'Нет свободных аккаунтов');
+      }
+    } finally {
+      set({ switchingId: null });
+    }
+  },
+
+  toggleCliSplit: async (enabled) => {
+    if (get().isTogglingCliSplit) return;
+    sfx.playClick();
+    set({ isTogglingCliSplit: true });
+    try {
+      const res = await window.gptManager.setCliSplitEnabled(enabled);
+      set({ cliBridge: res.cliBridge });
+      if (res.ok) {
+        if (enabled) {
+          sfx.playSwitch(false);
+          get().pushToast(
+            'success',
+            'Split APP / CLI включён',
+            'Новые окна CMD/PowerShell пустят codex на CLI-слот, пока менеджер запущен'
+          );
+        } else {
+          get().pushToast(
+            'info',
+            'Split APP / CLI выключен',
+            'Перехват снят и запись PATH удалена — codex работает стандартно'
+          );
+        }
+      } else {
+        sfx.playWarn();
+        get().pushToast('error', 'Ошибка настройки CLI Split', res.error || 'Проверь права на PATH');
+      }
+    } finally {
+      set({ isTogglingCliSplit: false });
+    }
+  },
+
+  openCliConfig: async () => {
+    sfx.playClick();
+    const res = await window.gptManager.openCliConfig();
+    if (!res.ok) {
+      sfx.playWarn();
+      get().pushToast('error', 'Не удалось открыть CLI config.toml', res.error);
     }
   },
 

@@ -35,6 +35,7 @@ import {
   startIsolatedCodexLogin,
 } from './codex-login';
 import { atomicWriteAuthFile, pickBestAccount } from './switcher';
+import { bootstrapCliCodexHome, CliBridgeController } from './cli-bridge';
 import { isCodexDesktopRunning, restartCodexDesktop } from './codex-desktop';
 import {
   cancelActiveUpdateDownload,
@@ -46,6 +47,7 @@ import { revealWindow, TrayController } from './tray';
 
 let mainWindow: BrowserWindow | null = null;
 let vault: AccountVault;
+let cliBridge: CliBridgeController;
 let tray: TrayController;
 let isQuitting = false;
 let codexVersionCache: string | null = null;
@@ -69,10 +71,31 @@ function buildStateSnapshot(): AppStateSnapshot {
   const accounts = vault.listAccounts();
   const activeAccountId = vault.detectLiveActiveAccountId();
   const settings = vault.getSettings();
-  tray?.update(accounts, activeAccountId, settings.privacyMode);
+  const cliActiveAccountId = settings.cliSplitEnabled ? vault.detectCliActiveAccountId() : activeAccountId;
+  const cliBridgeStatus = cliBridge
+    ? cliBridge.getStatus()
+    : {
+        enabled: false,
+        pipeActive: false,
+        shimInstalled: false,
+        inUserPath: false,
+        cliCodexHome: vault.getCliCodexHomeDir(),
+        shimBinDir: '',
+        realCodexFound: Boolean(codexVersionCache),
+        lastError: null,
+      };
+  tray?.update(
+    accounts,
+    activeAccountId,
+    settings.privacyMode,
+    settings.cliSplitEnabled,
+    cliActiveAccountId
+  );
   return {
     accounts,
     activeAccountId,
+    cliActiveAccountId,
+    cliBridge: cliBridgeStatus,
     codexCliVersion: codexVersionCache,
     daemonRunning: daemonRunningCache,
     codexDesktopRunning: codexDesktopRunningCache,
@@ -166,6 +189,13 @@ async function refreshSingleAccount(
           // Non-fatal
         }
       }
+      if (vault.getSettings().cliSplitEnabled && vault.detectCliActiveAccountId() === accountId) {
+        try {
+          atomicWriteAuthFile(vault.getCliAuthPath(), updatedAuthJson);
+        } catch {
+          // Non-fatal
+        }
+      }
     }
 
     const status = isQuotaExhausted(quota) ? 'limited' : 'ok';
@@ -252,9 +282,10 @@ async function performSwitchAccount(
     const updated = vault.updateAccount(targetId, { lastSwitchedAt: Date.now() });
 
     let daemonRestarted = false;
-    daemonRunningCache = await isCodexDaemonRunning();
+    const appCodexHome = vault.getCodexHomeDir();
+    daemonRunningCache = await isCodexDaemonRunning(appCodexHome);
     if (daemonRunningCache && vault.getSettings().restartDaemonOnSwitch) {
-      daemonRestarted = await restartCodexDaemon();
+      daemonRestarted = await restartCodexDaemon(appCodexHome);
     }
 
     let desktopRestarted = false;
@@ -291,6 +322,10 @@ async function performSwitchAccount(
     return {
       ok: true,
       activeAccountId: targetId,
+      cliActiveAccountId: vault.getSettings().cliSplitEnabled
+        ? vault.detectCliActiveAccountId()
+        : targetId,
+      target: 'app',
       account: updated ?? account,
       daemonRestarted,
       desktopRestarted,
@@ -302,6 +337,10 @@ async function performSwitchAccount(
     return {
       ok: false,
       activeAccountId: vault.detectLiveActiveAccountId(),
+      cliActiveAccountId: vault.getSettings().cliSplitEnabled
+        ? vault.detectCliActiveAccountId()
+        : vault.detectLiveActiveAccountId(),
+      target: 'app',
       error: msg,
     };
   }
@@ -323,10 +362,143 @@ async function performSmartSwitch(fromGlobalHotkey = false): Promise<SwitchResul
     return {
       ok: false,
       activeAccountId: activeId,
+      target: 'app',
       error: 'Нет свободных аккаунтов с доступным лимитом',
     };
   }
   return performSwitchAccount(best.id, true, fromGlobalHotkey);
+}
+
+async function ensureCliSlotInitialized(): Promise<void> {
+  if (!vault.getSettings().cliSplitEnabled) return;
+  const currentCliId = vault.detectCliActiveAccountId();
+  if (currentCliId && vault.getAccount(currentCliId)) return;
+
+  const accounts = vault.listAccounts();
+  if (accounts.length === 0) return;
+
+  const appActiveId = vault.detectLiveActiveAccountId();
+  const picked =
+    pickBestAccount(accounts, null, appActiveId ? [appActiveId] : []) ??
+    accounts.find((a) => a.id !== appActiveId) ??
+    accounts[0];
+
+  if (!picked) return;
+  const rawAuth = vault.getRawAuthJson(picked.id);
+  if (!rawAuth) return;
+
+  bootstrapCliCodexHome(vault.getCodexHomeDir(), vault.getCliCodexHomeDir());
+  atomicWriteAuthFile(vault.getCliAuthPath(), rawAuth);
+}
+
+async function syncCliBridgeState(): Promise<void> {
+  if (!cliBridge) return;
+  const settings = vault.getSettings();
+  await cliBridge.syncState({
+    enabled: settings.cliSplitEnabled,
+    appCodexHome: vault.getCodexHomeDir(),
+    cliCodexHome: vault.getCliCodexHomeDir(),
+  });
+  if (settings.cliSplitEnabled) {
+    await ensureCliSlotInitialized();
+  }
+}
+
+async function performSwitchCliAccount(
+  targetId: string,
+  viaSmart = false
+): Promise<SwitchResult> {
+  const account = vault.getAccount(targetId);
+  const appActiveId = vault.detectLiveActiveAccountId();
+  if (!account) {
+    return {
+      ok: false,
+      activeAccountId: appActiveId,
+      cliActiveAccountId: vault.detectCliActiveAccountId(),
+      target: 'cli',
+      error: 'Аккаунт не найден',
+    };
+  }
+  const rawAuth = vault.getRawAuthJson(targetId);
+  if (!rawAuth) {
+    return {
+      ok: false,
+      activeAccountId: appActiveId,
+      cliActiveAccountId: vault.detectCliActiveAccountId(),
+      target: 'cli',
+      error: 'Токены аккаунта отсутствуют — авторизуйся заново',
+    };
+  }
+
+  try {
+    if (!vault.getSettings().cliSplitEnabled) {
+      vault.updateSettings({ cliSplitEnabled: true });
+      await syncCliBridgeState();
+    } else {
+      bootstrapCliCodexHome(vault.getCodexHomeDir(), vault.getCliCodexHomeDir());
+    }
+
+    vault.syncCliCodexAccount(false);
+    atomicWriteAuthFile(vault.getCliAuthPath(), rawAuth);
+
+    const updated = vault.updateAccount(targetId, { lastSwitchedAt: Date.now() });
+
+    let daemonRestarted = false;
+    const cliHome = vault.getCliCodexHomeDir();
+    if (vault.getSettings().restartDaemonOnSwitch && (await isCodexDaemonRunning(cliHome))) {
+      daemonRestarted = await restartCodexDaemon(cliHome);
+    }
+
+    const pRem = updated?.quota?.primary?.remainingPercent;
+    const sRem = updated?.quota?.secondary?.remainingPercent;
+    const quotaText =
+      pRem != null ? `5ч: ${pRem}%${sRem != null ? ` · 7д: ${sRem}%` : ''}` : 'квота не проверена';
+
+    vault.appendLog(
+      viaSmart ? 'smart_switch' : 'switch',
+      `[CLI / CMD] Слот исполнителей переключён (${quotaText})`,
+      updated?.label ?? account.label
+    );
+
+    broadcastState();
+    return {
+      ok: true,
+      activeAccountId: appActiveId,
+      cliActiveAccountId: targetId,
+      target: 'cli',
+      account: updated ?? account,
+      daemonRestarted,
+      desktopRestarted: false,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    vault.appendLog('error', `[CLI] Ошибка свитча: ${msg}`, account.label);
+    broadcastState();
+    return {
+      ok: false,
+      activeAccountId: appActiveId,
+      cliActiveAccountId: vault.detectCliActiveAccountId(),
+      target: 'cli',
+      error: msg,
+    };
+  }
+}
+
+async function performSmartSwitchCli(): Promise<SwitchResult> {
+  const accounts = vault.listAccounts();
+  const appActiveId = vault.detectLiveActiveAccountId();
+  const cliActiveId = vault.detectCliActiveAccountId();
+  const best = pickBestAccount(accounts, cliActiveId, appActiveId ? [appActiveId] : []);
+  if (!best) {
+    return {
+      ok: false,
+      activeAccountId: appActiveId,
+      cliActiveAccountId: cliActiveId,
+      target: 'cli',
+      error: 'Нет свободных аккаунтов с доступным лимитом для CLI',
+    };
+  }
+  return performSwitchCliAccount(best.id, true);
 }
 
 async function performConsumeResetCredit(
@@ -339,8 +511,12 @@ async function performConsumeResetCredit(
   }
 
   const liveActiveId = vault.detectLiveActiveAccountId();
+  const cliActiveId = vault.getSettings().cliSplitEnabled ? vault.detectCliActiveAccountId() : null;
   if (liveActiveId === accountId) {
     vault.syncLiveCodexAccount(true);
+  }
+  if (cliActiveId === accountId) {
+    vault.syncCliCodexAccount(false);
   }
 
   const rawAuth = vault.getRawAuthJson(accountId);
@@ -357,6 +533,13 @@ async function performConsumeResetCredit(
           atomicWriteAuthFile(vault.getLiveAuthPath(), updatedAuthJson);
         } catch {
           // ignore live write error
+        }
+      }
+      if (cliActiveId === accountId) {
+        try {
+          atomicWriteAuthFile(vault.getCliAuthPath(), updatedAuthJson);
+        } catch {
+          // ignore cli write error
         }
       }
     }
@@ -469,7 +652,10 @@ function createWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('app:getState', async () => {
     codexVersionCache = codexVersionCache ?? (await getCodexVersion());
-    const [daemon, desktop] = await Promise.all([isCodexDaemonRunning(), isCodexDesktopRunning()]);
+    const [daemon, desktop] = await Promise.all([
+      isCodexDaemonRunning(vault.getCodexHomeDir()),
+      isCodexDesktopRunning(),
+    ]);
     daemonRunningCache = daemon;
     codexDesktopRunningCache = desktop;
     return buildStateSnapshot();
@@ -549,6 +735,40 @@ function registerIpc(): void {
   ipcMain.handle('accounts:refreshAll', () => refreshAllAccounts());
   ipcMain.handle('accounts:switch', (_e, accountId: string) => performSwitchAccount(accountId, false, false));
   ipcMain.handle('accounts:smartSwitch', () => performSmartSwitch(false));
+  ipcMain.handle('accounts:switchCli', (_e, accountId: string) => performSwitchCliAccount(accountId, false));
+  ipcMain.handle('accounts:smartSwitchCli', () => performSmartSwitchCli());
+  ipcMain.handle('cliBridge:setEnabled', async (_e, enabled: boolean) => {
+    vault.updateSettings({ cliSplitEnabled: Boolean(enabled) });
+    await syncCliBridgeState();
+    const status = cliBridge.getStatus();
+    vault.appendLog(
+      'switch',
+      enabled
+        ? 'Режим Split (APP / CLI) включён — CMD использует отдельный слот пока менеджер запущен'
+        : 'Режим Split (APP / CLI) выключен — shim и запись PATH удалены'
+    );
+    broadcastState();
+    return { ok: !status.lastError, cliBridge: status, error: status.lastError ?? undefined };
+  });
+  ipcMain.handle('cliBridge:openConfig', async () => {
+    try {
+      const cliHome = vault.getCliCodexHomeDir();
+      bootstrapCliCodexHome(vault.getCodexHomeDir(), cliHome);
+      const cfgPath = path.join(cliHome, 'config.toml');
+      if (!fs.existsSync(cfgPath)) {
+        fs.writeFileSync(
+          cfgPath,
+          '# Независимый конфиг для CLI / CMD исполнителей (CODEX_HOME = .codex-cli)\n',
+          'utf8'
+        );
+      }
+      const errMsg = await shell.openPath(cfgPath);
+      if (errMsg) return { ok: false, path: cfgPath, error: errMsg };
+      return { ok: true, path: cfgPath };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
   ipcMain.handle('accounts:consumeResetCredit', (_e, accountId: string, creditId?: string | null) =>
     performConsumeResetCredit(accountId, creditId)
   );
@@ -595,10 +815,18 @@ function registerIpc(): void {
     broadcastState();
   });
 
-  ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => {
+  ipcMain.handle('settings:update', async (_e, patch: Partial<AppSettings>) => {
+    const prev = vault.getSettings();
     const updated = vault.updateSettings(patch);
     scheduleAutoRefresh();
     applySystemSettings();
+    if (
+      prev.cliSplitEnabled !== updated.cliSplitEnabled ||
+      prev.cliCodexHomeOverride !== updated.cliCodexHomeOverride ||
+      prev.codexHomeOverride !== updated.codexHomeOverride
+    ) {
+      await syncCliBridgeState();
+    }
     broadcastState();
     return updated;
   });
@@ -623,12 +851,18 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     const dataDir = path.join(app.getPath('appData'), 'GPT-Manager');
     vault = new AccountVault(dataDir);
+    cliBridge = new CliBridgeController(dataDir);
 
     const synced = vault.syncLiveCodexAccount(true);
+    if (vault.getSettings().cliSplitEnabled) {
+      vault.syncCliCodexAccount(false);
+    }
 
     codexVersionCache = await getCodexVersion();
-    daemonRunningCache = await isCodexDaemonRunning();
+    daemonRunningCache = await isCodexDaemonRunning(vault.getCodexHomeDir());
     codexDesktopRunningCache = await isCodexDesktopRunning();
+
+    await syncCliBridgeState();
 
     tray = new TrayController({
       onShowWindow: () => revealWindow(mainWindow),
@@ -637,6 +871,12 @@ if (!gotLock) {
       },
       onSmartSwitch: () => {
         void performSmartSwitch(false);
+      },
+      onSwitchCliAccount: (id) => {
+        void performSwitchCliAccount(id, false);
+      },
+      onSmartSwitchCli: () => {
+        void performSmartSwitchCli();
       },
       onRefreshAll: () => {
         void refreshAllAccounts();
@@ -673,6 +913,7 @@ if (!gotLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     globalShortcut.unregisterAll();
+    void cliBridge?.shutdown();
     tray?.destroy();
   });
 

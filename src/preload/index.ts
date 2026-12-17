@@ -26,6 +26,10 @@ const api: GptManagerApi = {
   refreshAll: () => ipcRenderer.invoke('accounts:refreshAll'),
   switchAccount: (accountId) => ipcRenderer.invoke('accounts:switch', accountId),
   smartSwitch: () => ipcRenderer.invoke('accounts:smartSwitch'),
+  switchCliAccount: (accountId) => ipcRenderer.invoke('accounts:switchCli', accountId),
+  smartSwitchCli: () => ipcRenderer.invoke('accounts:smartSwitchCli'),
+  setCliSplitEnabled: (enabled) => ipcRenderer.invoke('cliBridge:setEnabled', enabled),
+  openCliConfig: () => ipcRenderer.invoke('cliBridge:openConfig'),
   updateAccountMeta: (accountId, patch) =>
     ipcRenderer.invoke('accounts:updateMeta', accountId, patch),
   deleteAccount: (accountId) => ipcRenderer.invoke('accounts:delete', accountId),

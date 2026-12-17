@@ -25,5 +25,6 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: GPT Manager
+  include: build/installer.nsh
 portable:
   artifactName: GPT-Manager-${version}-Portable.exe

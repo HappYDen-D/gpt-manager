@@ -60,6 +60,20 @@ describe('switcher', () => {
     expect(best?.id).toBe('a3');
   });
 
+  it('prefers accounts outside preferredExcludeIds when picking CLI slot', () => {
+    const appAcc = makeAcc('app', 100, 100, { planType: 'pro' });
+    const cliOld = makeAcc('cliOld', 10, 40);
+    const cliFresh = makeAcc('cliFresh', 80, 70);
+
+    // Should pick cliFresh and avoid appAcc even though appAcc has higher quota
+    const best = pickBestAccount([appAcc, cliOld, cliFresh], 'cliOld', ['app']);
+    expect(best?.id).toBe('cliFresh');
+
+    // If only appAcc is alive, falls back gracefully to appAcc
+    const exhausted = makeAcc('dead', 0, 0);
+    expect(pickBestAccount([appAcc, exhausted], 'dead', ['app'])?.id).toBe('app');
+  });
+
   it('returns null when every account is exhausted or needs relogin', () => {
     const a1 = makeAcc('a1', 0, 50);
     const a2 = makeAcc('a2', 50, 0);

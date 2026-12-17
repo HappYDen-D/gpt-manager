@@ -12,7 +12,8 @@ import { isQuotaExhausted } from './quota-parser';
  */
 export function pickBestAccount(
   accounts: AccountProfile[],
-  currentActiveId: string | null
+  currentActiveId: string | null,
+  preferredExcludeIds: string[] = []
 ): AccountProfile | null {
   const planWeight: Record<string, number> = {
     enterprise: 5,
@@ -43,6 +44,20 @@ export function pickBestAccount(
     .sort((a, b) => scoreAccount(b) - scoreAccount(a));
 
   if (candidates.length === 0) return null;
+
+  const excludeSet = new Set(preferredExcludeIds.filter(Boolean));
+  if (excludeSet.size > 0) {
+    const nonExcludedNonActive = candidates.filter(
+      (c) => c.id !== currentActiveId && !excludeSet.has(c.id)
+    );
+    if (nonExcludedNonActive.length > 0) {
+      return nonExcludedNonActive[0];
+    }
+    const nonExcluded = candidates.filter((c) => !excludeSet.has(c.id));
+    if (nonExcluded.length > 0) {
+      return nonExcluded[0];
+    }
+  }
 
   // Если лучший кандидат — это другой аккаунт, берём его;
   // если лучший — текущий, но есть другой живой кандидат (при ручном «Свитч на лучший»), выбираем другого живого, если у него запас >= 25%

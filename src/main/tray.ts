@@ -7,6 +7,8 @@ export interface TrayCallbacks {
   onShowWindow: () => void;
   onSwitchAccount: (id: string) => void;
   onSmartSwitch: () => void;
+  onSwitchCliAccount: (id: string) => void;
+  onSmartSwitchCli: () => void;
   onRefreshAll: () => void;
   onQuit: () => void;
 }
@@ -46,7 +48,13 @@ export class TrayController {
     this.update([], null, false);
   }
 
-  update(accounts: AccountProfile[], activeId: string | null, privacyMode: boolean): void {
+  update(
+    accounts: AccountProfile[],
+    activeId: string | null,
+    privacyMode: boolean,
+    cliSplitEnabled = false,
+    cliActiveId: string | null = null
+  ): void {
     if (!this.tray) return;
 
     const mask = (email: string) => {
@@ -66,8 +74,11 @@ export class TrayController {
     };
 
     const active = accounts.find((a) => a.id === activeId);
+    const cliActive = accounts.find((a) => a.id === cliActiveId);
     const tip = active
-      ? `GPT Manager — ${active.label} (${fmtQuota(active)})`
+      ? cliSplitEnabled && cliActive
+        ? `GPT Manager — APP: ${active.label} | CLI: ${cliActive.label}`
+        : `GPT Manager — ${active.label} (${fmtQuota(active)})`
       : 'GPT Manager // Switchboard';
     this.tray.setToolTip(tip);
 
@@ -80,13 +91,44 @@ export class TrayController {
           }))
         : [{ label: 'Нет добавленных аккаунтов', enabled: false }];
 
+    const cliSection: Electron.MenuItemConstructorOptions[] = cliSplitEnabled
+      ? [
+          { type: 'separator' },
+          {
+            label: `⌨ CLI / CMD слот${cliActive ? ` (${cliActive.label})` : ''}`,
+            submenu:
+              accounts.length > 0
+                ? [
+                    ...accounts.map((a) => ({
+                      label: `${a.id === cliActiveId ? '● ' : '   '}${a.label} (${mask(a.email)})  [${fmtQuota(a)}]`,
+                      enabled: a.id !== cliActiveId,
+                      click: () => this.callbacks.onSwitchCliAccount(a.id),
+                    })),
+                    { type: 'separator' as const },
+                    {
+                      label: '⚡ Лучший свободный для CLI',
+                      enabled: accounts.length > 1,
+                      click: () => this.callbacks.onSmartSwitchCli(),
+                    },
+                  ]
+                : [{ label: 'Нет добавленных аккаунтов', enabled: false }],
+          },
+        ]
+      : [];
+
     const menu = Menu.buildFromTemplate([
-      { label: '⚡ GPT Manager Switchboard', enabled: false },
+      {
+        label: cliSplitEnabled
+          ? '⚡ GPT Manager Switchboard [SPLIT APP/CLI]'
+          : '⚡ GPT Manager Switchboard',
+        enabled: false,
+      },
       { type: 'separator' },
       ...accountItems,
+      ...cliSection,
       { type: 'separator' },
       {
-        label: '⚡ Кинуть лучший свободный',
+        label: cliSplitEnabled ? '⚡ Лучший свободный в APP' : '⚡ Кинуть лучший свободный',
         enabled: accounts.length > 1,
         click: () => this.callbacks.onSmartSwitch(),
       },

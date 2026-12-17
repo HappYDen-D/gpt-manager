@@ -104,11 +104,24 @@ export interface AppSettings {
   restartCodexDesktopOnSwitch: boolean;
   reducedMotion: boolean;
   codexHomeOverride: string;
+  cliSplitEnabled: boolean;
+  cliCodexHomeOverride: string;
   soundEnabled: boolean;
   soundVolume: number; // 0..1
   globalShortcut: string;
   launchOnStartup: boolean;
   notifyOnGlobalSwitch: boolean;
+}
+
+export interface CliBridgeStatus {
+  enabled: boolean;
+  pipeActive: boolean;
+  shimInstalled: boolean;
+  inUserPath: boolean;
+  cliCodexHome: string;
+  shimBinDir: string;
+  realCodexFound: boolean;
+  lastError: string | null;
 }
 
 export interface UpdateInfo {
@@ -136,6 +149,8 @@ export interface UpdateDownloadProgress {
 export interface AppStateSnapshot {
   accounts: AccountProfile[];
   activeAccountId: string | null;
+  cliActiveAccountId: string | null;
+  cliBridge: CliBridgeStatus;
   codexCliVersion: string | null;
   daemonRunning: boolean;
   codexDesktopRunning: boolean;
@@ -165,6 +180,8 @@ export interface RefreshProgressEvent {
 export interface SwitchResult {
   ok: boolean;
   activeAccountId: string | null;
+  cliActiveAccountId?: string | null;
+  target?: 'app' | 'cli';
   account?: AccountProfile;
   daemonRestarted?: boolean;
   desktopRestarted?: boolean;
@@ -198,6 +215,10 @@ export interface GptManagerApi {
   refreshAll: () => Promise<{ ok: boolean; updated: number; failed: number }>;
   switchAccount: (accountId: string) => Promise<SwitchResult>;
   smartSwitch: () => Promise<SwitchResult>;
+  switchCliAccount: (accountId: string) => Promise<SwitchResult>;
+  smartSwitchCli: () => Promise<SwitchResult>;
+  setCliSplitEnabled: (enabled: boolean) => Promise<{ ok: boolean; cliBridge: CliBridgeStatus; error?: string }>;
+  openCliConfig: () => Promise<{ ok: boolean; path?: string; error?: string }>;
   updateAccountMeta: (
     accountId: string,
     patch: { label?: string; note?: string; accentColor?: string; pinned?: boolean }

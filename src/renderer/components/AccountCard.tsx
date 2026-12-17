@@ -10,6 +10,7 @@ import {
   Pin,
   RefreshCw,
   RotateCcw,
+  Terminal,
   Trash2,
 } from 'lucide-react';
 import type { AccountProfile } from '../../shared/types';
@@ -33,6 +34,7 @@ const SLOT_COLORS = ['#38F2D6', '#FF3B6B', '#38BDF8', '#A78BFA', '#F59E0B', '#34
 interface AccountCardProps {
   account: AccountProfile;
   isActive: boolean;
+  isCliActive: boolean;
   activePrimaryRem: number | null;
   nowMs: number;
 }
@@ -40,6 +42,7 @@ interface AccountCardProps {
 export const AccountCard: React.FC<AccountCardProps> = ({
   account,
   isActive,
+  isCliActive,
   activePrimaryRem,
   nowMs,
 }) => {
@@ -51,6 +54,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     refreshOne,
     consumeResetCredit,
     switchTo,
+    switchCliTo,
     updateMeta,
     deleteAccount,
     setHoveredIntent,
@@ -68,7 +72,9 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
   const isRefreshing = Boolean(refreshingIds[account.id]);
   const isResetting = Boolean(resettingIds[account.id]);
-  const isSwitching = switchingId === account.id;
+  const isSwitchingApp = switchingId === account.id;
+  const isSwitchingCli = switchingId === `cli:${account.id}`;
+  const isSplit = Boolean(settings.cliSplitEnabled);
   const badge = getPlanBadgeStyle(account.planType);
   const comp = COMPANIONS[settings.companion];
 
@@ -86,6 +92,8 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     (account.quota && (!account.quota.ordinaryUsageAllowed || (minLeft != null && minLeft <= 0)));
   const edgeColor = isActive
     ? comp.accent
+    : isCliActive
+    ? '#38BDF8'
     : isExhausted
     ? '#F43F5E'
     : getQuotaColor(minLeft);
@@ -140,10 +148,15 @@ export const AccountCard: React.FC<AccountCardProps> = ({
               borderColor: `${comp.accent}66`,
               boxShadow: `0 0 24px ${comp.accent}1A`,
             }
+          : isCliActive
+          ? {
+              borderColor: 'rgba(56, 189, 248, 0.5)',
+              boxShadow: '0 0 22px rgba(56, 189, 248, 0.14)',
+            }
           : undefined
       }
       className={`clip-chamfer-sm group relative flex flex-col justify-between overflow-hidden border p-4 transition-all duration-200 ${
-        isActive
+        isActive || isCliActive
           ? 'bg-[#161824]'
           : isExhausted
           ? 'bg-hazard-stripes border-[#F43F5E]/35 bg-[#151119]'
@@ -278,6 +291,13 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             </span>
           )}
 
+          {isCliActive && (
+            <span className="inline-flex items-center gap-1 rounded-xs border border-[#38BDF8]/55 bg-[#38BDF8]/16 px-2 py-0.5 font-mono-tech text-[11px] font-bold tracking-wider text-[#7DD3FC]">
+              <Terminal className="h-3 w-3" />
+              CLI
+            </span>
+          )}
+
           {isActive ? (
             <span
               className="rounded-xs px-2 py-0.5 font-mono-tech text-[11px] font-bold tracking-wider"
@@ -287,7 +307,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 boxShadow: `inset 0 0 0 1px ${comp.accent}55`,
               }}
             >
-              ACTIVE
+              {isSplit ? 'APP' : 'ACTIVE'}
             </span>
           ) : account.status === 'relogin' ? (
             <span className="inline-flex items-center gap-1 rounded-xs bg-[#F43F5E]/20 px-2 py-0.5 font-mono-tech text-[11px] font-bold text-[#FB7185]">
@@ -572,7 +592,67 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             <Trash2 className="h-3.5 w-3.5" />
           </button>
 
-          {isActive ? (
+          {account.status === 'relogin' ? (
+            <button
+              onClick={() => setAddModalOpen(true)}
+              className="clip-chamfer-sm flex h-8 items-center gap-1.5 bg-[#F43F5E] px-3.5 font-display text-[11px] font-extrabold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              ПЕРЕЛОГИН
+            </button>
+          ) : isSplit ? (
+            <div className="flex items-center gap-1.5">
+              {isCliActive ? (
+                <div className="flex h-8 items-center gap-1 rounded-xs border border-[#38BDF8]/55 bg-[#38BDF8]/16 px-2.5 font-display text-[11px] font-bold text-[#7DD3FC]">
+                  <Terminal className="h-3.5 w-3.5" />
+                  В CLI
+                </div>
+              ) : (
+                <button
+                  onClick={() => void switchCliTo(account.id)}
+                  disabled={switchingId !== null}
+                  title="Назначить этот слот для CMD / CLI исполнителей (без перезапуска Codex App)"
+                  className="clip-chamfer-sm flex h-8 items-center gap-1 border border-[#38BDF8]/55 bg-[#38BDF8]/14 px-2.5 font-display text-[11px] font-extrabold text-[#7DD3FC] transition hover:bg-[#38BDF8] hover:text-[#06131D] active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  {isSwitchingCli ? '...' : 'В CLI'}
+                </button>
+              )}
+
+              {isActive ? (
+                <div
+                  className="flex h-8 items-center gap-1 rounded-xs px-2.5 font-display text-[11px] font-bold"
+                  style={{
+                    backgroundColor: `${comp.accent}1A`,
+                    color: comp.accent,
+                    boxShadow: `inset 0 0 0 1px ${comp.accent}50`,
+                  }}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  В APP
+                </div>
+              ) : (
+                <button
+                  onClick={() => void switchTo(account.id)}
+                  onMouseEnter={() => {
+                    sfx.playHover();
+                    setHoveredIntent({
+                      kind: 'switch_cta',
+                      label: account.label,
+                      remaining: pRem ?? null,
+                    });
+                  }}
+                  onMouseLeave={() => setHoveredIntent({ kind: 'card', account, isActive })}
+                  disabled={switchingId !== null}
+                  title="Поставить в Codex Desktop App (оркестрант)"
+                  className="clip-chamfer-sm flex h-8 items-center gap-1 bg-[#EDF0F8] px-2.5 font-display text-[11px] font-extrabold text-[#0B0C14] transition hover:bg-white active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                  {isSwitchingApp ? '...' : 'В APP'}
+                </button>
+              )}
+            </div>
+          ) : isActive ? (
             <div
               className="flex h-8 items-center gap-1.5 rounded-xs px-3 font-display text-[11px] font-bold"
               style={{
@@ -584,14 +664,6 @@ export const AccountCard: React.FC<AccountCardProps> = ({
               <Check className="h-3.5 w-3.5" />
               В CODEX
             </div>
-          ) : account.status === 'relogin' ? (
-            <button
-              onClick={() => setAddModalOpen(true)}
-              className="clip-chamfer-sm flex h-8 items-center gap-1.5 bg-[#F43F5E] px-3.5 font-display text-[11px] font-extrabold text-white transition hover:brightness-110 cursor-pointer"
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              ПЕРЕЛОГИН
-            </button>
           ) : (
             <button
               onClick={() => void switchTo(account.id)}
@@ -604,11 +676,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 });
               }}
               onMouseLeave={() => setHoveredIntent({ kind: 'card', account, isActive })}
-              disabled={isSwitching}
+              disabled={isSwitchingApp}
               className="clip-chamfer-sm flex h-8 items-center gap-1.5 bg-[#EDF0F8] px-3.5 font-display text-[11px] font-extrabold text-[#0B0C14] transition hover:bg-white active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <ArrowRightLeft className="h-3.5 w-3.5" />
-              {isSwitching ? '...' : 'ПОСТАВИТЬ'}
+              {isSwitchingApp ? '...' : 'ПОСТАВИТЬ'}
             </button>
           )}
         </div>

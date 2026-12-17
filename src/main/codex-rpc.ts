@@ -27,33 +27,56 @@ function getCodexSpawnSpec(args: string[]): { command: string; args: string[] } 
   return { command: 'codex', args };
 }
 
+function buildInternalCodexEnv(codexHome?: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, GPT_MGR_BYPASS_CLI: '1' };
+  if (codexHome) {
+    env.CODEX_HOME = codexHome;
+  }
+  return env;
+}
+
 export function getCodexVersion(): Promise<string | null> {
   return new Promise((resolve) => {
     const spec = getCodexSpawnSpec(['--version']);
-    execFile(spec.command, spec.args, { timeout: 5000, windowsHide: true }, (err, stdout) => {
-      if (err) return resolve(null);
-      const line = stdout.trim().split(/\r?\n/)[0]?.trim();
-      resolve(line || null);
-    });
+    execFile(
+      spec.command,
+      spec.args,
+      { timeout: 5000, windowsHide: true, env: buildInternalCodexEnv() },
+      (err, stdout) => {
+        if (err) return resolve(null);
+        const line = stdout.trim().split(/\r?\n/)[0]?.trim();
+        resolve(line || null);
+      }
+    );
   });
 }
 
-export function isCodexDaemonRunning(): Promise<boolean> {
+export function isCodexDaemonRunning(codexHome?: string): Promise<boolean> {
   return new Promise((resolve) => {
     const spec = getCodexSpawnSpec(['app-server', 'daemon', 'version']);
-    execFile(spec.command, spec.args, { timeout: 4000, windowsHide: true }, (err, stdout) => {
-      if (err) return resolve(false);
-      resolve(stdout.trim().startsWith('{'));
-    });
+    execFile(
+      spec.command,
+      spec.args,
+      { timeout: 4000, windowsHide: true, env: buildInternalCodexEnv(codexHome) },
+      (err, stdout) => {
+        if (err) return resolve(false);
+        resolve(stdout.trim().startsWith('{'));
+      }
+    );
   });
 }
 
-export function restartCodexDaemon(): Promise<boolean> {
+export function restartCodexDaemon(codexHome?: string): Promise<boolean> {
   return new Promise((resolve) => {
     const spec = getCodexSpawnSpec(['app-server', 'daemon', 'restart']);
-    execFile(spec.command, spec.args, { timeout: 10000, windowsHide: true }, (err) => {
-      resolve(!err);
-    });
+    execFile(
+      spec.command,
+      spec.args,
+      { timeout: 10000, windowsHide: true, env: buildInternalCodexEnv(codexHome) },
+      (err) => {
+        resolve(!err);
+      }
+    );
   });
 }
 
@@ -72,7 +95,7 @@ async function runIsolatedCodexRpc(
     const result = await new Promise<unknown>((resolve, reject) => {
       const spec = getCodexSpawnSpec(['app-server', '--stdio']);
       const child = spawn(spec.command, spec.args, {
-        env: { ...process.env, CODEX_HOME: tempDir },
+        env: buildInternalCodexEnv(tempDir),
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
       });

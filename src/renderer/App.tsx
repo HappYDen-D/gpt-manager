@@ -20,6 +20,7 @@ export const App: React.FC = () => {
     initialized,
     accounts,
     activeAccountId,
+    cliActiveAccountId,
     activeTab,
     settings,
     searchQuery,
@@ -93,6 +94,11 @@ export const App: React.FC = () => {
     [accounts, activeAccountId]
   );
 
+  const cliAccount = useMemo(
+    () => accounts.find((a) => a.id === cliActiveAccountId) ?? null,
+    [accounts, cliActiveAccountId]
+  );
+
   const activePrimaryRem = activeAccount?.quota?.primary?.remainingPercent ?? null;
   const isSearching = searchQuery.trim().length > 0;
 
@@ -111,6 +117,10 @@ export const App: React.FC = () => {
     list.sort((a, b) => {
       if (a.id === activeAccountId) return -1;
       if (b.id === activeAccountId) return 1;
+      if (settings.cliSplitEnabled) {
+        if (a.id === cliActiveAccountId) return -1;
+        if (b.id === cliActiveAccountId) return 1;
+      }
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
 
       if (sortBy === 'label') return a.label.localeCompare(b.label, 'ru');
@@ -137,7 +147,7 @@ export const App: React.FC = () => {
     });
 
     return list;
-  }, [accounts, activeAccountId, searchQuery, sortBy]);
+  }, [accounts, activeAccountId, cliActiveAccountId, settings.cliSplitEnabled, searchQuery, sortBy]);
 
   const reserveCount = activeAccount ? Math.max(0, accounts.length - 1) : accounts.length;
   const prettyShortcut = (settings.globalShortcut || '').replace('CommandOrControl', 'Ctrl');
@@ -156,7 +166,7 @@ export const App: React.FC = () => {
         {/* Main Left/Center Workspace */}
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
           {/* Active Slot HERO Banner */}
-          <ActiveSlotBanner account={activeAccount} nowMs={nowMs} />
+          <ActiveSlotBanner account={activeAccount} cliAccount={cliAccount} nowMs={nowMs} />
 
           {/* Toolbar */}
           <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
@@ -320,6 +330,7 @@ export const App: React.FC = () => {
                       key={acc.id}
                       account={acc}
                       isActive={acc.id === activeAccountId}
+                      isCliActive={Boolean(settings.cliSplitEnabled && acc.id === cliActiveAccountId)}
                       activePrimaryRem={activePrimaryRem}
                       nowMs={nowMs}
                     />
@@ -356,7 +367,7 @@ export const App: React.FC = () => {
               </strong>
             </span>
           )}
-          <span className="text-[#787E99]">v2.3.1</span>
+          <span className="text-[#787E99]">v2.4.0</span>
         </div>
       </footer>
 

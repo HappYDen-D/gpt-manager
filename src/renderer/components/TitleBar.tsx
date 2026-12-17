@@ -11,6 +11,7 @@ import {
   Settings,
   Sparkles,
   Square,
+  Terminal,
   Volume2,
   VolumeX,
   X,
@@ -25,12 +26,15 @@ export const TitleBar: React.FC = () => {
     codexCliVersion,
     daemonRunning,
     codexDesktopRunning,
+    cliBridge,
     availableUpdate,
     isRestartingDesktop,
+    isTogglingCliSplit,
     settings,
     isRefreshingAll,
     accounts,
     updateSettings,
+    toggleCliSplit,
     refreshAll,
     restartCodexDesktop,
     setSettingsOpen,
@@ -89,6 +93,36 @@ export const TitleBar: React.FC = () => {
             </span>
           )}
         </div>
+
+        {/* Split APP / CLI quick toggle */}
+        <button
+          onClick={() => void toggleCliSplit(!settings.cliSplitEnabled)}
+          disabled={isTogglingCliSplit}
+          title={
+            settings.cliSplitEnabled
+              ? 'Режим Split APP / CLI активен (работает пока менеджер запущен). Кликни, чтобы выключить и очистить PATH.'
+              : 'Разделить аккаунты: один для Codex App (оркестрант), другой для CMD / CLI (исполнители).'
+          }
+          className={`no-drag flex h-7 items-center gap-1.5 rounded-sm border px-2.5 font-mono-tech text-[11px] font-semibold transition disabled:opacity-50 cursor-pointer ${
+            settings.cliSplitEnabled
+              ? cliBridge?.pipeActive && !cliBridge?.lastError
+                ? 'border-[#38BDF8]/60 bg-[#38BDF8]/15 text-[#7DD3FC] hover:brightness-125'
+                : 'border-[#F59E0B]/60 bg-[#F59E0B]/15 text-[#FCD34D] hover:brightness-125'
+              : 'border-[#282A3E] bg-[#131420] text-[#989EB8] hover:border-[#38BDF8]/45 hover:text-[#E2E6F5]'
+          }`}
+        >
+          <Terminal className="h-3.5 w-3.5" />
+          <span>SPLIT CLI</span>
+          {settings.cliSplitEnabled && (
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                cliBridge?.pipeActive && !cliBridge?.lastError
+                  ? 'bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]'
+                  : 'bg-[#F59E0B]'
+              }`}
+            />
+          )}
+        </button>
 
         {/* Codex Desktop quick-restart status pill */}
         {codexDesktopRunning && (

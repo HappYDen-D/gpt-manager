@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Edit3,
+  FileCode2,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   formatRelativeChecked,
   formatResetCreditTooltip,
   getPlanBadgeStyle,
+  getQuotaColor,
   getResetCreditsCount,
   getSubscriptionBadgeInfo,
   isResetCreditExpiringSoon,
@@ -27,12 +29,18 @@ import { QuotaBar } from './QuotaBar';
 
 interface ActiveSlotBannerProps {
   account: AccountProfile | null;
+  cliAccount: AccountProfile | null;
   nowMs: number;
 }
 
-export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, nowMs }) => {
+export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({
+  account,
+  cliAccount,
+  nowMs,
+}) => {
   const {
     settings,
+    cliBridge,
     refreshingIds,
     resettingIds,
     switchingId,
@@ -41,6 +49,8 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
     consumeResetCredit,
     updateMeta,
     smartSwitch,
+    smartSwitchCli,
+    openCliConfig,
     setAddModalOpen,
     setHoveredIntent,
     pushToast,
@@ -183,7 +193,13 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
                     boxShadow: `0 0 8px ${heroAccent}`,
                   }}
                 />
-                {isExhausted ? 'ЛИМИТ ИСЧЕРПАН' : 'АКТИВЕН В CODEX'}
+                {isExhausted
+                  ? settings.cliSplitEnabled
+                    ? 'APP // ЛИМИТ ИСЧЕРПАН'
+                    : 'ЛИМИТ ИСЧЕРПАН'
+                  : settings.cliSplitEnabled
+                  ? 'APP // ОРКЕСТРАНТ'
+                  : 'АКТИВЕН В CODEX'}
               </span>
 
               <span
@@ -476,6 +492,96 @@ export const ActiveSlotBanner: React.FC<ActiveSlotBannerProps> = ({ account, now
             )}
           </div>
         )}
+
+        {/* CLI / CMD Worker Channel Strip (visible only when Split mode is ON) */}
+        {settings.cliSplitEnabled && (() => {
+          const cliBadge = cliAccount ? getPlanBadgeStyle(cliAccount.planType) : null;
+          const cliP = cliAccount?.quota?.primary?.remainingPercent;
+          const cliS = cliAccount?.quota?.secondary?.remainingPercent;
+          const sameAsApp = Boolean(cliAccount && cliAccount.id === account.id);
+          const bridgeReady = Boolean(cliBridge?.pipeActive && !cliBridge?.lastError);
+
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-[#38BDF8]/35 bg-[#0A111B]/95 px-3.5 py-2.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-xs border border-[#38BDF8]/50 bg-[#38BDF8]/15 px-2 py-0.5 font-mono-tech text-[11px] font-bold tracking-wider text-[#7DD3FC]">
+                  <Terminal className="h-3 w-3" />
+                  CLI // CMD
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      bridgeReady ? 'bg-[#34D399] shadow-[0_0_6px_#34D399]' : 'bg-[#F59E0B]'
+                    }`}
+                  />
+                </span>
+
+                {cliAccount ? (
+                  <>
+                    <span className="truncate font-display text-sm font-bold text-white">
+                      {cliAccount.label}
+                    </span>
+                    {cliBadge && (
+                      <span
+                        className="rounded-xs px-1.5 py-0.5 font-mono-tech text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: cliBadge.bg,
+                          color: cliBadge.text,
+                          border: `1px solid ${cliBadge.border}`,
+                        }}
+                      >
+                        {cliBadge.label}
+                      </span>
+                    )}
+                    <span className="hidden font-mono-tech text-xs text-[#9AA4BF] sm:inline">
+                      {maskEmail(cliAccount.email, settings.privacyMode)}
+                    </span>
+                    <span className="font-mono-tech text-xs font-bold">
+                      <span className="text-[#8B96B2]">5ч:</span>{' '}
+                      <span style={{ color: getQuotaColor(cliP) }}>
+                        {cliP != null ? `${cliP}%` : '—'}
+                      </span>
+                      <span className="mx-1.5 text-[#3B425E]">·</span>
+                      <span className="text-[#8B96B2]">7д:</span>{' '}
+                      <span style={{ color: getQuotaColor(cliS) }}>
+                        {cliS != null ? `${cliS}%` : '—'}
+                      </span>
+                    </span>
+                    {sameAsApp && accounts.length > 1 && (
+                      <span className="rounded-xs border border-[#F59E0B]/45 bg-[#F59E0B]/12 px-1.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#FCD34D]">
+                        совпадает с APP — выбери другой ниже
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs text-[#FCD34D]">
+                    CLI-слот не назначен — нажми «В CLI» на любой карточке ниже
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  onClick={() => void openCliConfig()}
+                  title="Открыть отдельный config.toml для CLI-исполнителей (можно задать другую модель/reasoning)"
+                  className="flex h-7 items-center gap-1 rounded-xs border border-white/12 bg-white/[0.04] px-2.5 font-mono-tech text-[11px] text-[#B8C4DC] transition hover:border-[#38BDF8]/50 hover:text-white cursor-pointer"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-[#7DD3FC]" />
+                  <span>config.toml</span>
+                </button>
+                {accounts.length > 1 && (
+                  <button
+                    onClick={() => void smartSwitchCli()}
+                    disabled={switchingId !== null}
+                    title="Переключить только CMD / CLI на лучший свободный слот (не трогая Codex App)"
+                    className="flex h-7 items-center gap-1.5 rounded-xs border border-[#38BDF8]/55 bg-[#38BDF8]/15 px-2.5 font-display text-[11px] font-bold text-[#7DD3FC] transition hover:bg-[#38BDF8] hover:text-[#06131D] disabled:opacity-50 cursor-pointer"
+                  >
+                    <Zap className="h-3 w-3 fill-current" />
+                    <span>СВИТЧ CLI</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

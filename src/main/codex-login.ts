@@ -107,7 +107,7 @@ export function startIsolatedCodexLogin(
   });
 
   const child = spawn(command, args, {
-    env: { ...process.env, CODEX_HOME: tempDir },
+    env: { ...process.env, CODEX_HOME: tempDir, GPT_MGR_BYPASS_CLI: '1' },
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

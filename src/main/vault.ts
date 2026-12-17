@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restartCodexDesktopOnSwitch: true,
   reducedMotion: false,
   codexHomeOverride: '',
+  cliSplitEnabled: false,
+  cliCodexHomeOverride: '',
   soundEnabled: true,
   soundVolume: 0.45,
   globalShortcut: 'CommandOrControl+Alt+S',
@@ -175,6 +177,16 @@ export class AccountVault {
     return path.join(this.getCodexHomeDir(), 'auth.json');
   }
 
+  getCliCodexHomeDir(): string {
+    const custom = this.settings.cliCodexHomeOverride?.trim();
+    if (custom) return custom;
+    return path.join(os.homedir(), '.codex-cli');
+  }
+
+  getCliAuthPath(): string {
+    return path.join(this.getCliCodexHomeDir(), 'auth.json');
+  }
+
   getSettings(): AppSettings {
     return { ...this.settings };
   }
@@ -313,7 +325,14 @@ export class AccountVault {
   }
 
   detectLiveActiveAccountId(): string | null {
-    const authPath = this.getLiveAuthPath();
+    return this.detectAuthFileAccountId(this.getLiveAuthPath());
+  }
+
+  detectCliActiveAccountId(): string | null {
+    return this.detectAuthFileAccountId(this.getCliAuthPath());
+  }
+
+  private detectAuthFileAccountId(authPath: string): string | null {
     if (!fs.existsSync(authPath)) return null;
     try {
       const raw = JSON.parse(fs.readFileSync(authPath, 'utf8')) as RawCodexAuthFile;
@@ -325,7 +344,18 @@ export class AccountVault {
   }
 
   syncLiveCodexAccount(autoImportIfMissing = true): AccountProfile | null {
-    const authPath = this.getLiveAuthPath();
+    return this.syncAuthFileAccount(this.getLiveAuthPath(), autoImportIfMissing, 'Основной (Codex)');
+  }
+
+  syncCliCodexAccount(autoImportIfMissing = false): AccountProfile | null {
+    return this.syncAuthFileAccount(this.getCliAuthPath(), autoImportIfMissing, 'CLI (CMD)');
+  }
+
+  private syncAuthFileAccount(
+    authPath: string,
+    autoImportIfMissing: boolean,
+    defaultLabel: string
+  ): AccountProfile | null {
     if (!fs.existsSync(authPath)) return null;
     try {
       const rawStr = fs.readFileSync(authPath, 'utf8');
@@ -334,7 +364,7 @@ export class AccountVault {
       const identity = extractIdentityFromAuth(parsed);
       const exists = this.accounts.some((a) => a.id === identity.id);
       if (!exists && !autoImportIfMissing) return null;
-      return this.upsertFromAuthJson(rawStr, exists ? undefined : 'Основной (Codex)');
+      return this.upsertFromAuthJson(rawStr, exists ? undefined : defaultLabel);
     } catch {
       return null;
     }

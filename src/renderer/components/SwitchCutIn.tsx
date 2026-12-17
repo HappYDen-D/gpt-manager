@@ -11,7 +11,8 @@ export const SwitchCutIn: React.FC = () => {
     <AnimatePresence>
       {cutIn && (() => {
         const comp = COMPANIONS[cutIn.companion];
-        const borderColor = cutIn.overdrive ? comp.secondary : comp.accent;
+        const isCli = cutIn.channel === 'cli';
+        const borderColor = isCli ? '#38BDF8' : cutIn.overdrive ? comp.secondary : comp.accent;
 
         return (
           <motion.div
@@ -63,7 +64,11 @@ export const SwitchCutIn: React.FC = () => {
                       className="font-mono-tech text-[11px] font-bold tracking-[0.28em]"
                       style={{ color: borderColor }}
                     >
-                      {cutIn.overdrive
+                      {isCli
+                        ? cutIn.overdrive
+                          ? `${comp.enName} // CLI OVERDRIVE`
+                          : `${comp.enName} // CLI CMD LOCKED`
+                        : cutIn.overdrive
                         ? `${comp.enName} OVERDRIVE // SMART SWITCH`
                         : `${comp.enName} // SLOT LOCKED`}
                     </div>
